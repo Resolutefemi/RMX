@@ -179,8 +179,15 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
     for (final _LayerState ls in _layers) {
       final Map<String, dynamic> states =
           ls.def['states'] as Map<String, dynamic>;
-      final String? animName =
-          (states[ls.current] as Map<String, dynamic>?)?['animation']?.toString();
+      final Map<String, dynamic>? curSt =
+          states[ls.current] as Map<String, dynamic>?;
+      String? animName = curSt?['animation']?.toString();
+      if (animName == null && curSt?['type'] == 'blend1d') {
+        final List<dynamic>? stops = curSt?['stops'] as List<dynamic>?;
+        if (stops != null && stops.isNotEmpty) {
+          animName = (stops.first as Map<String, dynamic>)['animation']?.toString();
+        }
+      }
       final Map<String, dynamic>? anim =
           animName == null ? null : anims[animName] as Map<String, dynamic>?;
       if (anim == null) continue;
@@ -317,6 +324,7 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
             layers: _layers,
             particles: _particles,
             data: widget.data,
+            controller: widget.controller,
             pointer: _pointer,
           ),
         ),
@@ -359,6 +367,7 @@ class _RmxPainter extends CustomPainter {
     required this.layers,
     required this.particles,
     required this.data,
+    this.controller,
     this.pointer,
   });
   final Map<String, dynamic> scene;
@@ -366,6 +375,7 @@ class _RmxPainter extends CustomPainter {
   final List<_LayerState> layers;
   final Map<String, List<_RmxParticle>> particles;
   final Map<String, Object> data;
+  final RmxController? controller;
   final Offset? pointer;
 
   @override
@@ -382,10 +392,74 @@ class _RmxPainter extends CustomPainter {
     final Map<String, Map<String, double>> ov = <String, Map<String, double>>{};
     final Map<String, dynamic> anims =
         (scene['animations'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final String? smName = art['defaultStateMachine']?.toString();
+    final Map<String, dynamic>? sm = smName == null
+        ? null
+        : (scene['stateMachines'] as Map<String, dynamic>?)?[smName]
+            as Map<String, dynamic>?;
+    final Map<String, dynamic> smInputs =
+        (sm?['inputs'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+
     for (final _LayerState ls in layers) {
-      final String? animName =
-          ((ls.def['states'] as Map<String, dynamic>)[ls.current]
-              as Map<String, dynamic>?)?['animation']?.toString();
+      final Map<String, dynamic>? st =
+          (ls.def['states'] as Map<String, dynamic>)[ls.current]
+              as Map<String, dynamic>?;
+      if (st?['type'] == 'blend1d' && st?['stops'] is List<dynamic>) {
+        final List<Map<String, dynamic>> stops =
+            (st!['stops'] as List<dynamic>).cast<Map<String, dynamic>>().toList()
+              ..sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
+                  ((a['value'] as num?) ?? 0).compareTo((b['value'] as num?) ?? 0));
+        if (stops.isNotEmpty) {
+          final String inKey = st['input']?.toString() ?? '';
+          final Map<String, dynamic>? inDef =
+              smInputs[inKey] as Map<String, dynamic>?;
+          final Object? raw = controller?.valueOf(inKey) ?? data[inKey] ?? inDef?['default'] ?? 0;
+          final double val = raw is num ? raw.toDouble() : 0.0;
+          Map<String, dynamic> s0 = stops.first;
+          Map<String, dynamic> s1 = stops.last;
+          for (int i = 0; i < stops.length - 1; i++) {
+            final double v0 = ((stops[i]['value'] as num?) ?? 0).toDouble();
+            final double v1 = ((stops[i + 1]['value'] as num?) ?? 0).toDouble();
+            if (val >= v0 && val <= v1) {
+              s0 = stops[i];
+              s1 = stops[i + 1];
+              break;
+            }
+          }
+          if (val <= ((stops.first['value'] as num?) ?? 0).toDouble()) {
+            s0 = stops.first;
+            s1 = stops.first;
+          } else if (val >= ((stops.last['value'] as num?) ?? 0).toDouble()) {
+            s0 = stops.last;
+            s1 = stops.last;
+          }
+          final double v0 = ((s0['value'] as num?) ?? 0).toDouble();
+          final double v1 = ((s1['value'] as num?) ?? 0).toDouble();
+          final double span = v1 - v0;
+          final double alpha =
+              span <= 0 ? 0.0 : ((val - v0) / span).clamp(0.0, 1.0);
+          final Map<String, Map<String, double>> m0 = _evalAnimTracks(
+              anims[s0['animation']?.toString()] as Map<String, dynamic>?,
+              ls.frame);
+          final Map<String, Map<String, double>> m1 = _evalAnimTracks(
+              anims[s1['animation']?.toString()] as Map<String, dynamic>?,
+              ls.frame);
+          final Set<String> targets = <String>{...m0.keys, ...m1.keys};
+          for (final String tgt in targets) {
+            final Map<String, double> p0 = m0[tgt] ?? <String, double>{};
+            final Map<String, double> p1 = m1[tgt] ?? <String, double>{};
+            final Map<String, double> out =
+                ov.putIfAbsent(tgt, () => <String, double>{});
+            for (final String prop in <String>{...p0.keys, ...p1.keys}) {
+              final double a = p0[prop] ?? p1[prop] ?? 0.0;
+              final double b = p1[prop] ?? p0[prop] ?? 0.0;
+              out[prop] = a + (b - a) * alpha;
+            }
+          }
+        }
+        continue;
+      }
+      final String? animName = st?['animation']?.toString();
       final Map<String, dynamic>? anim =
           animName == null ? null : anims[animName] as Map<String, dynamic>?;
       if (anim == null) continue;
@@ -615,6 +689,23 @@ class _RmxPainter extends CustomPainter {
     final String h = hex.replaceFirst('#', '');
     final int v = int.parse(h.length == 6 ? 'FF$h' : h, radix: 16);
     return Color(v);
+  }
+
+  static Map<String, Map<String, double>> _evalAnimTracks(
+      Map<String, dynamic>? anim, double frame) {
+    final Map<String, Map<String, double>> out = <String, Map<String, double>>{};
+    if (anim == null) return out;
+    final double dur = ((anim['duration'] as num?) ?? 0).toDouble();
+    final double f = dur > 0 ? frame % dur : frame;
+    for (final dynamic rawTr in (anim['tracks'] as List<dynamic>?) ?? <dynamic>[]) {
+      final Map<String, dynamic> tr = rawTr as Map<String, dynamic>;
+      out.putIfAbsent(tr['target'].toString(), () => <String, double>{})[
+          tr['property'].toString()] = _evalTrack(
+        (tr['keyframes'] as List<dynamic>).cast<Map<String, dynamic>>(),
+        f,
+      );
+    }
+    return out;
   }
 
   static double _evalTrack(List<Map<String, dynamic>> kfs, double f) {

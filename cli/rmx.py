@@ -267,6 +267,32 @@ def cmd_build(project_dir: Path, out_path: Path) -> int:
     return 0
 
 
+def cmd_studio(root: Path, port: int, no_open: bool) -> int:
+    import functools
+    import http.server
+    import webbrowser
+
+    serve_root = root.resolve()
+    if (serve_root / "studio" / "index.html").exists():
+        url = f"http://127.0.0.1:{port}/studio/index.html"
+    elif (serve_root / "index.html").exists():
+        url = f"http://127.0.0.1:{port}/index.html"
+    else:
+        print(f"ERROR: No studio/index.html found in {serve_root}", file=sys.stderr)
+        return 1
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(serve_root))
+    print(f"RMX Studio serving {serve_root} at {url} (Ctrl+C to stop)")
+    if not no_open:
+        webbrowser.open(url)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as httpd:
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\nStopped RMX Studio.")
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(prog="rmx", description="RMX Interactive Motion CLI")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -286,6 +312,11 @@ def main() -> int:
     pb = sub.add_parser("build", help="Compile scene + assets to .rmxb")
     pb.add_argument("project", type=Path)
     pb.add_argument("--out", type=Path, required=True)
+
+    ps = sub.add_parser("studio", help="Serve RMX Studio over localhost HTTP")
+    ps.add_argument("project", type=Path, nargs="?", default=Path("."))
+    ps.add_argument("--port", type=int, default=4173)
+    ps.add_argument("--no-open", action="store_true")
 
     args = p.parse_args()
     if args.cmd == "verify":
@@ -312,6 +343,8 @@ def main() -> int:
         return cmd_preview(args.project, args.frame, args.anim, args.out)
     if args.cmd == "build":
         return cmd_build(args.project, args.out)
+    if args.cmd == "studio":
+        return cmd_studio(args.project, args.port, args.no_open)
     return 1
 
 

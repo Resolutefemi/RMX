@@ -5,7 +5,8 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
 use std::env;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -508,6 +509,73 @@ fn cmd_png2rig(img_path: &Path, out_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn mime_for_ext(ext: &str) -> &'static str {
+    match ext.to_ascii_lowercase().as_str() {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "rmxb" => "application/octet-stream",
+        _ => "application/octet-stream",
+    }
+}
+
+fn handle_studio_conn(mut stream: TcpStream, root: &Path) {
+    let mut buf = [0u8; 4096];
+    let n = match stream.read(&mut buf) {
+        Ok(n) if n > 0 => n,
+        _ => return,
+    };
+    let req = String::from_utf8_lossy(&buf[..n]);
+    let raw_path = req
+        .lines()
+        .next()
+        .and_then(|l| l.split_whitespace().nth(1))
+        .unwrap_or("/");
+    let clean = raw_path.split('?').next().unwrap_or("/").trim_start_matches('/');
+    let rel = if clean.is_empty() {
+        if root.join("studio/index.html").exists() { "studio/index.html" } else { "index.html" }
+    } else {
+        clean
+    };
+    if rel.contains("..") {
+        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 9\r\n\r\nForbidden");
+        return;
+    }
+    let full = root.join(rel);
+    if let Ok(bytes) = fs::read(&full) {
+        let ext = full.extension().and_then(|s| s.to_str()).unwrap_or("");
+        let mime = mime_for_ext(ext);
+        let hdr = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n\r\n",
+            bytes.len()
+        );
+        let _ = stream.write_all(hdr.as_bytes());
+        let _ = stream.write_all(&bytes);
+    } else {
+        let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nNot Found");
+    }
+}
+
+fn cmd_studio(root: &Path, port: u16) -> Result<(), String> {
+    let serve_root = fs::canonicalize(root).map_err(|e| e.to_string())?;
+    if !serve_root.join("studio/index.html").exists() && !serve_root.join("index.html").exists() {
+        return Err(format!("No studio/index.html found in {}", serve_root.display()));
+    }
+    let addr = format!("127.0.0.1:{port}");
+    let listener = TcpListener::bind(&addr).map_err(|e| e.to_string())?;
+    println!("RMX Studio serving {} at http://{addr}/studio/index.html", serve_root.display());
+    for conn in listener.incoming() {
+        if let Ok(stream) = conn {
+            handle_studio_conn(stream, &serve_root);
+        }
+    }
+    Ok(())
+}
+
 fn flag_val<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
     args.windows(2).find(|w| w[0] == key).map(|w| w[1].as_str())
 }
@@ -552,6 +620,11 @@ fn main() -> ExitCode {
             let out = PathBuf::from(flag_val(&args, "--out").unwrap_or("rigged_mascot"));
             cmd_png2rig(&target, &out)
         }
+        "studio" => {
+            let port: u16 = flag_val(&args, "--port").and_then(|s| s.parse().ok()).unwrap_or(4173);
+            let dir = args.get(1).filter(|s| !s.starts_with("--")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+            cmd_studio(&dir, port)
+        }
         _ => Err(format!("Unknown command '{cmd}'")),
     };
     match res {
@@ -592,5 +665,12 @@ mod tests {
         let scene: Scene = serde_json::from_value(val).unwrap();
         let errs = verify_scene(&scene, Path::new("."));
         assert!(errs.iter().any(|e| e.contains("ghost")));
+    }
+
+    #[test]
+    fn studio_mime_types_match() {
+        assert!(mime_for_ext("html").starts_with("text/html"));
+        assert!(mime_for_ext("json").starts_with("application/json"));
+        assert_eq!(mime_for_ext("png"), "image/png");
     }
 }

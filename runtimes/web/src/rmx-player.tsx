@@ -77,7 +77,12 @@ export interface RmxScene {
     layers?: Array<{
       name: string;
       entry: string;
-      states: Record<string, { animation: string }>;
+      states: Record<string, {
+        animation?: string;
+        type?: 'blend1d';
+        input?: string;
+        stops?: Array<{ value: number; animation: string }>;
+      }>;
       transitions?: Array<{
         from: string;
         to: string;
@@ -376,7 +381,8 @@ export function RmxPlayer({
       const overrides: Record<string, Record<string, number>> = {};
       for (const ls of layerStates) {
         const st = ls.layer.states[ls.currentState];
-        const anim = st ? scene.animations[st.animation] : undefined;
+        const firstStopAnim = st?.type === 'blend1d' && st.stops?.length ? st.stops[0].animation : undefined;
+        const anim = st ? scene.animations[st.animation ?? firstStopAnim ?? ''] : undefined;
         if (!anim) continue;
         const fps = anim.fps ?? 60;
         ls.frame += dt * fps;
@@ -414,11 +420,54 @@ export function RmxPlayer({
           }
         }
 
-        const activeAnim = scene.animations[ls.layer.states[ls.currentState]?.animation ?? ''];
-        if (activeAnim) {
-          for (const tr of activeAnim.tracks) {
-            overrides[tr.target] ??= {};
-            overrides[tr.target][tr.property] = evalTrack(tr.keyframes, ls.frame);
+        const curSt = ls.layer.states[ls.currentState];
+        if (curSt?.type === 'blend1d' && curSt.stops?.length) {
+          const sorted = [...curSt.stops].sort((a, b) => a.value - b.value);
+          const inKey = curSt.input ?? '';
+          const meta = sm?.inputs?.[inKey];
+          const rawVal = Number(inputsRef.current[inKey] ?? meta?.default ?? 0);
+          let s0 = sorted[0];
+          let s1 = sorted[sorted.length - 1];
+          for (let i = 0; i < sorted.length - 1; i++) {
+            if (rawVal >= sorted[i].value && rawVal <= sorted[i + 1].value) {
+              s0 = sorted[i];
+              s1 = sorted[i + 1];
+              break;
+            }
+          }
+          if (rawVal <= sorted[0].value) { s0 = sorted[0]; s1 = sorted[0]; }
+          if (rawVal >= sorted[sorted.length - 1].value) { s0 = sorted[sorted.length - 1]; s1 = sorted[sorted.length - 1]; }
+          const span = s1.value - s0.value;
+          const alpha = span <= 0 ? 0 : Math.max(0, Math.min(1, (rawVal - s0.value) / span));
+          const a0 = scene.animations[s0.animation];
+          const a1 = scene.animations[s1.animation];
+          const map0: Record<string, Record<string, number>> = {};
+          const map1: Record<string, Record<string, number>> = {};
+          if (a0) {
+            const f0 = a0.duration > 0 ? ls.frame % a0.duration : ls.frame;
+            for (const tr of a0.tracks) { map0[tr.target] ??= {}; map0[tr.target][tr.property] = evalTrack(tr.keyframes, f0); }
+          }
+          if (a1) {
+            const f1 = a1.duration > 0 ? ls.frame % a1.duration : ls.frame;
+            for (const tr of a1.tracks) { map1[tr.target] ??= {}; map1[tr.target][tr.property] = evalTrack(tr.keyframes, f1); }
+          }
+          for (const tgt of new Set([...Object.keys(map0), ...Object.keys(map1)])) {
+            overrides[tgt] ??= {};
+            const p0 = map0[tgt] ?? {};
+            const p1 = map1[tgt] ?? {};
+            for (const prop of new Set([...Object.keys(p0), ...Object.keys(p1)])) {
+              const v0 = p0[prop] ?? p1[prop] ?? 0;
+              const v1 = p1[prop] ?? p0[prop] ?? 0;
+              overrides[tgt][prop] = v0 + (v1 - v0) * alpha;
+            }
+          }
+        } else {
+          const activeAnim = scene.animations[curSt?.animation ?? ''];
+          if (activeAnim) {
+            for (const tr of activeAnim.tracks) {
+              overrides[tr.target] ??= {};
+              overrides[tr.target][tr.property] = evalTrack(tr.keyframes, ls.frame);
+            }
           }
         }
       }
