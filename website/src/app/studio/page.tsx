@@ -1,0 +1,473 @@
+'use client';
+
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import {
+  Download,
+  FileJson,
+  Hand,
+  KeyRound,
+  MousePointer2,
+  Pause,
+  Play,
+  Upload,
+} from 'lucide-react';
+import { RmxPlayer } from '@/components/RmxPlayer';
+import { RMX_PRESETS, getPreset, type RmxNode, type RmxScene } from '@/lib/presets';
+
+function flattenNodes(nodes: RmxNode[] = [], depth = 0): Array<{ node: RmxNode; depth: number }> {
+  const out: Array<{ node: RmxNode; depth: number }> = [];
+  for (const n of nodes) {
+    out.push({ node: n, depth });
+    if (n.children?.length) out.push(...flattenNodes(n.children, depth + 1));
+  }
+  return out;
+}
+
+function updateNode(nodes: RmxNode[], id: string, patch: Partial<RmxNode>): RmxNode[] {
+  return nodes.map((n) => {
+    if (n.id === id) return { ...n, ...patch };
+    if (n.children?.length) return { ...n, children: updateNode(n.children, id, patch) };
+    return n;
+  });
+}
+
+function StudioInner() {
+  const searchParams = useSearchParams();
+  const initialPreset = getPreset(searchParams.get('preset'));
+
+  const [scene, setScene] = useState<RmxScene>(initialPreset.scene);
+  const [jsonText, setJsonText] = useState<string>(() => JSON.stringify(initialPreset.scene, null, 2));
+  const [error, setError] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<string | null>(initialPreset.scene.nodes[0]?.id ?? null);
+  const [dragMode, setDragMode] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  const [frame, setFrame] = useState(0);
+  const [duration, setDuration] = useState(120);
+  const [scrubValue, setScrubValue] = useState<number | null>(null);
+  const [rightTab, setRightTab] = useState<'inspector' | 'json'>('inspector');
+  const [numInputs, setNumInputs] = useState<Record<string, number>>({ mood: 0.5 });
+  const [triggers, setTriggers] = useState<Record<string, number>>({});
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const p = getPreset(searchParams.get('preset'));
+    setScene(p.scene);
+    setJsonText(JSON.stringify(p.scene, null, 2));
+    setSelectedId(p.scene.nodes[0]?.id ?? null);
+    setError('');
+  }, [searchParams]);
+
+  const flatNodes = useMemo(() => flattenNodes(scene.nodes), [scene.nodes]);
+  const selectedNode = useMemo(
+    () => flatNodes.find((f) => f.node.id === selectedId)?.node ?? null,
+    [flatNodes, selectedId],
+  );
+
+  const sm = scene.stateMachines?.[scene.artboard.defaultStateMachine ?? ''];
+  const smInputEntries = Object.entries(sm?.inputs ?? {});
+
+  const commitScene = useCallback((next: RmxScene) => {
+    setScene(next);
+    setJsonText(JSON.stringify(next, null, 2));
+    setError('');
+  }, []);
+
+  const handleLoadPreset = (id: string) => {
+    const p = getPreset(id);
+    commitScene(p.scene);
+    setSelectedId(p.scene.nodes[0]?.id ?? null);
+    setScrubValue(null);
+    setPlaying(true);
+  };
+
+  const handleJsonChange = (txt: string) => {
+    setJsonText(txt);
+    try {
+      const parsed = JSON.parse(txt) as RmxScene;
+      setScene(parsed);
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Invalid JSON');
+    }
+  };
+
+  const handleNodePatch = (patch: Partial<RmxNode>) => {
+    if (!selectedId) return;
+    commitScene({ ...scene, nodes: updateNode(scene.nodes, selectedId, patch) });
+  };
+
+  const handleNodeMove = useCallback(
+    (id: string, x: number, y: number) => {
+      setScene((prev) => {
+        const next = { ...prev, nodes: updateNode(prev.nodes, id, { x, y }) };
+        setJsonText(JSON.stringify(next, null, 2));
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleInsertKeyframe = () => {
+    if (!selectedNode) {
+      setError('Select a node first.');
+      return;
+    }
+    const layer = sm?.layers?.[0];
+    const st = layer ? layer.states[layer.entry] : undefined;
+    const animName = st?.animation ?? st?.stops?.[0]?.animation ?? Object.keys(scene.animations)[0];
+    if (!animName || !scene.animations[animName]) {
+      setError('No active animation found.');
+      return;
+    }
+    const f = Math.round(scrubValue ?? frame);
+    const cloned: RmxScene = JSON.parse(JSON.stringify(scene));
+    const anim = cloned.animations[animName];
+    for (const prop of ['x', 'y'] as const) {
+      const val = Number(selectedNode[prop] ?? 0);
+      let tr = anim.tracks.find((t) => t.target === selectedNode.id && t.property === prop);
+      if (!tr) {
+        tr = { target: selectedNode.id, property: prop, keyframes: [] };
+        anim.tracks.push(tr);
+      }
+      const existing = tr.keyframes.find((k) => k.frame === f);
+      if (existing) existing.value = val;
+      else {
+        tr.keyframes.push({ frame: f, value: val, ease: 'easeInOut' });
+        tr.keyframes.sort((a, b) => a.frame - b.frame);
+      }
+    }
+    commitScene(cloned);
+  };
+
+  const handleExportJson = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([jsonText], { type: 'application/json' }));
+    a.download = `${(scene.artboard.name ?? 'scene').toLowerCase()}.rmx.json`;
+    a.click();
+  };
+
+  const handleExportRmxb = async () => {
+    try {
+      const raw = new TextEncoder().encode(JSON.stringify(scene));
+      if (typeof CompressionStream === 'undefined') {
+        setError('CompressionStream unavailable; use `rmx build` CLI.');
+        return;
+      }
+      const cs = new CompressionStream('deflate');
+      const writer = cs.writable.getWriter();
+      writer.write(raw);
+      writer.close();
+      const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+      const out = new Uint8Array(12 + compressed.length);
+      out.set([82, 77, 88, 66, 1, 0], 0);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(6, compressed.length, true);
+      out.set(compressed, 10);
+      dv.setUint16(10 + compressed.length, 0, true);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' }));
+      a.download = `${(scene.artboard.name ?? 'scene').toLowerCase()}.rmxb`;
+      a.click();
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Export failed');
+    }
+  };
+
+  const handleFrameChange = useCallback((f: number, dur: number) => {
+    setFrame(f);
+    setDuration(dur);
+  }, []);
+
+  return (
+    <div className="flex h-[calc(100vh-4rem)] flex-col bg-rmx-bg">
+      {/* Studio Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rmx-border bg-rmx-surface px-4 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-2 text-xs font-bold uppercase tracking-wider text-blue-400">Studio</span>
+          {RMX_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => handleLoadPreset(p.id)}
+              className="rounded-lg border border-rmx-border bg-rmx-bg px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-blue-500/40 hover:text-white"
+            >
+              {p.title.split(' ').slice(-1)[0]}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,.rmx.json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              const r = new FileReader();
+              r.onload = () => handleJsonChange(String(r.result));
+              r.readAsText(f);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rmx-border bg-rmx-bg px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+          >
+            <Upload className="h-3.5 w-3.5" /> Open JSON
+          </button>
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rmx-border bg-rmx-bg px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+          >
+            <FileJson className="h-3.5 w-3.5" /> .rmx.json
+          </button>
+          <button
+            type="button"
+            onClick={handleExportRmxb}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+          >
+            <Download className="h-3.5 w-3.5" /> Export .rmxb
+          </button>
+        </div>
+      </div>
+
+      {/* Main 3-Pane Workspace */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[248px_1fr_340px]">
+        {/* Left: Scene Tree & Inputs */}
+        <aside className="overflow-y-auto border-b border-rmx-border bg-rmx-surface/60 p-3 lg:border-b-0 lg:border-r">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Scene Tree</div>
+          <div className="mt-2 space-y-1">
+            {flatNodes.map(({ node, depth }) => (
+              <button
+                key={node.id}
+                type="button"
+                onClick={() => setSelectedId(node.id)}
+                style={{ paddingLeft: `${8 + depth * 12}px` }}
+                className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
+                  node.id === selectedId
+                    ? 'border-blue-500/60 bg-blue-600/20 text-white'
+                    : 'border-transparent bg-rmx-bg/60 text-slate-300 hover:border-rmx-border hover:text-white'
+                }`}
+              >
+                <span className="truncate font-medium">{node.id}</span>
+                <span className="text-[10px] text-slate-500">{node.type}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-6 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            State Machine Inputs
+          </div>
+          <div className="mt-2 space-y-3">
+            {smInputEntries.length === 0 && (
+              <p className="text-xs text-slate-500">No inputs on this state machine.</p>
+            )}
+            {smInputEntries.map(([key, def]) =>
+              def.type === 'number' ? (
+                <div key={key} className="rounded-lg border border-rmx-border bg-rmx-bg p-2.5 text-xs">
+                  <div className="flex justify-between text-slate-300">
+                    <span className="font-medium">{key}</span>
+                    <span className="font-mono text-blue-300">
+                      {(numInputs[key] ?? Number(def.default ?? 0)).toFixed(2)}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={numInputs[key] ?? Number(def.default ?? 0)}
+                    onChange={(e) => setNumInputs((prev) => ({ ...prev, [key]: Number(e.target.value) }))}
+                    className="mt-2 w-full accent-blue-500"
+                  />
+                </div>
+              ) : def.type === 'trigger' ? (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTriggers((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }))}
+                  className="w-full rounded-lg bg-blue-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                >
+                  Fire {key}
+                </button>
+              ) : null,
+            )}
+          </div>
+        </aside>
+
+        {/* Center: Live Artboard + Timeline */}
+        <section className="flex min-h-0 flex-col items-center justify-center gap-4 bg-rmx-bg grid-bg p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDragMode(false)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                !dragMode
+                  ? 'border-blue-500/60 bg-blue-600/20 text-blue-200'
+                  : 'border-rmx-border bg-rmx-surface text-slate-300 hover:text-white'
+              }`}
+            >
+              <MousePointer2 className="h-3.5 w-3.5" /> Pointer
+            </button>
+            <button
+              type="button"
+              onClick={() => setDragMode(true)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                dragMode
+                  ? 'border-emerald-500/60 bg-emerald-600/20 text-emerald-200'
+                  : 'border-rmx-border bg-rmx-surface text-slate-300 hover:text-white'
+              }`}
+            >
+              <Hand className="h-3.5 w-3.5" /> Drag Node
+            </button>
+            <button
+              type="button"
+              onClick={handleInsertKeyframe}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rmx-border bg-rmx-surface px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-blue-500/50"
+            >
+              <KeyRound className="h-3.5 w-3.5" /> + Keyframe
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-rmx-border bg-[#0b101b] p-5 shadow-2xl shadow-black/60">
+            <RmxPlayer
+              scene={scene}
+              width={320}
+              height={320}
+              inputs={numInputs}
+              triggers={triggers}
+              playing={playing}
+              scrubFrame={scrubValue}
+              selectedId={selectedId}
+              dragMode={dragMode}
+              onFrameChange={handleFrameChange}
+              onNodeMove={handleNodeMove}
+              className={dragMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}
+            />
+          </div>
+
+          {/* Timeline Bar */}
+          <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-rmx-border bg-rmx-surface px-3 py-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPlaying((v) => {
+                  if (!v) setScrubValue(null);
+                  return !v;
+                });
+              }}
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white hover:bg-blue-500"
+              aria-label={playing ? 'Pause' : 'Play'}
+            >
+              {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, Math.round(duration))}
+              value={Math.round(scrubValue ?? frame)}
+              onChange={(e) => {
+                setPlaying(false);
+                setScrubValue(Number(e.target.value));
+              }}
+              className="flex-1 accent-blue-500"
+            />
+            <span className="w-12 text-right font-mono text-xs text-slate-300">
+              f:{Math.round(scrubValue ?? frame)}
+            </span>
+          </div>
+        </section>
+
+        {/* Right: Visual Inspector / Live JSON */}
+        <aside className="flex min-h-0 flex-col border-t border-rmx-border bg-rmx-surface/60 p-3 lg:border-l lg:border-t-0">
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-rmx-bg p-1">
+            <button
+              type="button"
+              onClick={() => setRightTab('inspector')}
+              className={`rounded-md py-1.5 text-xs font-semibold transition ${
+                rightTab === 'inspector' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Inspector
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('json')}
+              className={`rounded-md py-1.5 text-xs font-semibold transition ${
+                rightTab === 'json' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              .rmx.json
+            </button>
+          </div>
+
+          {rightTab === 'inspector' ? (
+            <div className="space-y-3 overflow-y-auto text-xs">
+              {selectedNode ? (
+                <>
+                  <div className="rounded-lg border border-rmx-border bg-rmx-bg p-3">
+                    <div className="text-[10px] uppercase tracking-wider text-slate-500">Selected Node</div>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="text-sm font-bold text-white">{selectedNode.id}</span>
+                      <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        {selectedNode.type}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['x', 'y', 'width', 'height'] as const).map((field) => (
+                      <label key={field} className="block rounded-lg border border-rmx-border bg-rmx-bg p-2">
+                        <span className="text-[10px] uppercase text-slate-400">{field}</span>
+                        <input
+                          type="number"
+                          value={Math.round(Number(selectedNode[field] ?? 0))}
+                          onChange={(e) => handleNodePatch({ [field]: Number(e.target.value) })}
+                          className="mt-1 w-full bg-transparent font-mono text-sm text-white outline-none"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {typeof selectedNode.fill === 'string' && (
+                    <label className="block rounded-lg border border-rmx-border bg-rmx-bg p-2.5">
+                      <span className="text-[10px] uppercase text-slate-400">Fill (ARGB / Hex)</span>
+                      <input
+                        type="text"
+                        value={selectedNode.fill}
+                        onChange={(e) => handleNodePatch({ fill: e.target.value })}
+                        className="mt-1 w-full bg-transparent font-mono text-sm text-blue-300 outline-none"
+                      />
+                    </label>
+                  )}
+                </>
+              ) : (
+                <p className="text-slate-400">Select a node in the scene tree to inspect properties.</p>
+              )}
+            </div>
+          ) : (
+            <textarea
+              value={jsonText}
+              onChange={(e) => handleJsonChange(e.target.value)}
+              spellCheck={false}
+              className="min-h-0 flex-1 resize-none rounded-lg border border-rmx-border bg-rmx-bg p-3 font-mono text-[11px] leading-relaxed text-blue-300 outline-none focus:border-blue-500/60"
+            />
+          )}
+
+          {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default function StudioPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm text-slate-400">Loading RMX Studio…</div>}>
+      <StudioInner />
+    </Suspense>
+  );
+}

@@ -1,0 +1,188 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-orbitron: 'Orbitron', system-ui, sans-serif;
+  --font-tomorrow: 'Tomorrow', system-ui, sans-serif;
+  --font-inter: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+    background: #000000;
+  }
+
+  body {
+    background: #000000;
+    color: rgba(255, 255, 255, 0.85);
+    @apply font-sans antialiased selection:bg-white/20 selection:text-white;
+  }
+}
+
+.rn-col {
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+@media (min-width: 768px) {
+  .rn-col {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .rn-col {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+.rn-band {
+  padding-top: 96px;
+  padding-bottom: 96px;
+}
+
+@media (min-width: 768px) {
+  .rn-band {
+    padding-top: 120px;
+    padding-bottom: 120px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .rn-band {
+    padding-top: 140px;
+    padding-bottom: 140px;
+  }
+}
+
+.rn-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rn-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #ffffff;
+  color: #000000;
+  border-radius: 4px;
+  padding: 12px 18px 13px;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  transition: background-color 150ms ease;
+}
+
+.rn-btn-primary:hover {
+  background: #dfe0e3;
+}
+
+.rn-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(5px);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  padding: 10px 14px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.rn-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.rn-btn-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  color: #000000;
+  border-radius: 4px;
+  padding: 6px 10px 7px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  transition: background-color 150ms ease;
+}
+
+.rn-btn-nav:hover {
+  background: #dfe0e3;
+}
+
+/* Prismatic rainbow border glow (rive.app CLI & prompt cards) */
+@keyframes prismShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.prism-border {
+  position: relative;
+  border-radius: 6px;
+  padding: 1px;
+  background: linear-gradient(
+    120deg,
+    #19f2ff,
+    #3084ff,
+    #71ff19,
+    #ffa41c,
+    #ff483c,
+    #f30058,
+    #19f2ff
+  );
+  background-size: 300% 300%;
+  animation: prismShift 7s linear infinite;
+}
+
+.prism-inner {
+  background: #0a0a0a;
+  border-radius: 5px;
+}
+
+.hero-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.15) 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    #000000 88%
+  );
+}
+
+.dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 24px 24px;
+}

@@ -78,3 +78,19 @@ jobs:
         run: |
           npm install --no-save --no-package-lock typescript @types/react react@19
           npx tsc --noEmit --strict --jsx react-jsx --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck src/index.ts
+
+  nextjs-website:
+    name: Next.js Website (rmx build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install & build Next.js site
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
