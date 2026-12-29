@@ -1,0 +1,446 @@
+use flate2::write::ZlibEncoder;
+use flate2::Compression;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashSet};
+use std::env;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+const MAGIC: &[u8; 4] = b"RMXB";
+const FORMAT_VERSION: u16 = 1;
+
+#[derive(Debug, Deserialize, Serialize)]
+struct Scene {
+    rmx: String,
+    artboard: Artboard,
+    #[serde(default)]
+    assets: BTreeMap<String, AssetDef>,
+    #[serde(default)]
+    nodes: Vec<Value>,
+    #[serde(default)]
+    animations: BTreeMap<String, Value>,
+    #[serde(rename = "stateMachines", default)]
+    state_machines: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct Artboard {
+    name: Option<String>,
+    width: f64,
+    height: f64,
+    #[serde(rename = "defaultStateMachine")]
+    default_state_machine: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct AssetDef {
+    #[serde(rename = "type")]
+    kind: String,
+    file: String,
+}
+
+fn load_scene(project: &Path) -> Result<(Scene, Value, PathBuf), String> {
+    let scene_path = if project.is_dir() {
+        project.join("scene.rmx.json")
+    } else {
+        project.to_path_buf()
+    };
+    let raw = fs::read_to_string(&scene_path)
+        .map_err(|e| format!("Failed to read {}: {e}", scene_path.display()))?;
+    let val: Value =
+        serde_json::from_str(&raw).map_err(|e| format!("Invalid JSON: {e}"))?;
+    let scene: Scene =
+        serde_json::from_value(val.clone()).map_err(|e| format!("Invalid RMX schema: {e}"))?;
+    let base_dir = scene_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf();
+    Ok((scene, val, base_dir))
+}
+
+fn collect_nodes(nodes: &[Value], ids: &mut HashSet<String>, assets: &BTreeMap<String, AssetDef>, errors: &mut Vec<String>) {
+    for n in nodes {
+        let ntype = n.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        match n.get("id").and_then(|v| v.as_str()) {
+            Some(id) if !id.is_empty() => {
+                if !ids.insert(id.to_string()) {
+                    errors.push(format!("Duplicate node id '{id}'."));
+                }
+            }
+            _ => errors.push(format!("Node of type '{ntype}' is missing an 'id'.")),
+        }
+        if ntype == "image" {
+            let asset_ref = n.get("asset").and_then(|v| v.as_str()).unwrap_or("");
+            if !assets.contains_key(asset_ref) {
+                errors.push(format!("Image node references unknown asset '{asset_ref}'."));
+            }
+        }
+        if let Some(children) = n.get("children").and_then(|v| v.as_array()) {
+            collect_nodes(children, ids, assets, errors);
+        }
+    }
+}
+
+fn verify_scene(scene: &Scene, base_dir: &Path) -> Vec<String> {
+    let mut errors = Vec::new();
+    if scene.artboard.width <= 0.0 || scene.artboard.height <= 0.0 {
+        errors.push("Artboard width and height must be positive.".to_string());
+    }
+    for (name, meta) in &scene.assets {
+        let p = base_dir.join(&meta.file);
+        if !p.exists() {
+            errors.push(format!("Asset '{name}' points to missing file: {}", p.display()));
+        }
+    }
+    let mut node_ids = HashSet::new();
+    collect_nodes(&scene.nodes, &mut node_ids, &scene.assets, &mut errors);
+
+    for (aname, anim) in &scene.animations {
+        if let Some(tracks) = anim.get("tracks").and_then(|v| v.as_array()) {
+            for tr in tracks {
+                let target = tr.get("target").and_then(|v| v.as_str()).unwrap_or("");
+                if !node_ids.contains(target) {
+                    errors.push(format!("Animation '{aname}' targets unknown node '{target}'."));
+                }
+                let has_kf = tr
+                    .get("keyframes")
+                    .and_then(|v| v.as_array())
+                    .map(|a| !a.is_empty())
+                    .unwrap_or(false);
+                if !has_kf {
+                    errors.push(format!("Animation '{aname}' track for '{target}' has no keyframes."));
+                }
+            }
+        }
+    }
+
+    if let Some(dsm) = &scene.artboard.default_state_machine {
+        if !scene.state_machines.contains_key(dsm) {
+            errors.push(format!("defaultStateMachine '{dsm}' not found."));
+        }
+    }
+
+    for (sm_name, sm) in &scene.state_machines {
+        let empty_map = serde_json::Map::new();
+        let inputs = sm.get("inputs").and_then(|v| v.as_object()).unwrap_or(&empty_map);
+        if let Some(layers) = sm.get("layers").and_then(|v| v.as_array()) {
+            for layer in layers {
+                let states = layer.get("states").and_then(|v| v.as_object()).unwrap_or(&empty_map);
+                if let Some(entry) = layer.get("entry").and_then(|v| v.as_str()) {
+                    if !states.contains_key(entry) {
+                        errors.push(format!("SM '{sm_name}' entry '{entry}' not in states."));
+                    }
+                }
+                for (sname, st) in states {
+                    let an = st.get("animation").and_then(|v| v.as_str()).unwrap_or("");
+                    if !scene.animations.contains_key(an) {
+                        errors.push(format!("SM '{sm_name}' state '{sname}' references unknown animation '{an}'."));
+                    }
+                }
+                if let Some(trs) = layer.get("transitions").and_then(|v| v.as_array()) {
+                    for tr in trs {
+                        let to = tr.get("to").and_then(|v| v.as_str()).unwrap_or("");
+                        if !states.contains_key(to) {
+                            errors.push(format!("SM '{sm_name}' transition targets unknown state '{to}'."));
+                        }
+                        if let Some(cond_in) = tr.pointer("/condition/input").and_then(|v| v.as_str()) {
+                            if !inputs.contains_key(cond_in) {
+                                errors.push(format!("SM '{sm_name}' condition references unknown input '{cond_in}'."));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(listeners) = sm.get("listeners").and_then(|v| v.as_array()) {
+            for lis in listeners {
+                let tgt = lis.get("target").and_then(|v| v.as_str()).unwrap_or("");
+                let inp = lis.get("input").and_then(|v| v.as_str()).unwrap_or("");
+                if !node_ids.contains(tgt) {
+                    errors.push(format!("SM '{sm_name}' listener targets unknown node '{tgt}'."));
+                }
+                if !inputs.contains_key(inp) {
+                    errors.push(format!("SM '{sm_name}' listener references unknown input '{inp}'."));
+                }
+            }
+        }
+    }
+    errors
+}
+
+fn cmd_build(project: &Path, out: &Path) -> Result<(), String> {
+    let (scene, raw_val, base_dir) = load_scene(project)?;
+    let errs = verify_scene(&scene, &base_dir);
+    if !errs.is_empty() {
+        return Err(errs.join("\n"));
+    }
+    let compact = serde_json::to_vec(&raw_val).map_err(|e| e.to_string())?;
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
+    enc.write_all(&compact).map_err(|e| e.to_string())?;
+    let compressed = enc.finish().map_err(|e| e.to_string())?;
+
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let mut buf = Vec::with_capacity(16 + compressed.len());
+    buf.extend_from_slice(MAGIC);
+    buf.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    buf.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+    buf.extend_from_slice(&compressed);
+    buf.extend_from_slice(&(scene.assets.len() as u16).to_le_bytes());
+
+    for (name, meta) in &scene.assets {
+        let nb = name.as_bytes();
+        let data = fs::read(base_dir.join(&meta.file)).map_err(|e| e.to_string())?;
+        buf.extend_from_slice(&(nb.len() as u16).to_le_bytes());
+        buf.extend_from_slice(nb);
+        buf.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        buf.extend_from_slice(&data);
+    }
+
+    fs::write(out, &buf).map_err(|e| e.to_string())?;
+    println!("Built {} ({} bytes, {} embedded assets)", out.display(), buf.len(), scene.assets.len());
+    Ok(())
+}
+
+fn to_pascal(s: &str) -> String {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let mut ch = p.chars();
+            match ch.next() {
+                Some(f) => f.to_uppercase().collect::<String>() + ch.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect()
+}
+
+fn cmd_codegen(project: &Path, lang: &str, out: &Path) -> Result<(), String> {
+    let (scene, _, base_dir) = load_scene(project)?;
+    let errs = verify_scene(&scene, &base_dir);
+    if !errs.is_empty() {
+        return Err(errs.join("\n"));
+    }
+    let name = to_pascal(scene.artboard.name.as_deref().unwrap_or("RmxScene"));
+    let sm_name = scene
+        .artboard
+        .default_state_machine
+        .as_deref()
+        .or_else(|| scene.state_machines.keys().next().map(|s| s.as_str()));
+
+    let mut inputs: Vec<(String, String)> = Vec::new();
+    if let Some(smn) = sm_name {
+        if let Some(map) = scene.state_machines.get(smn).and_then(|v| v.get("inputs")).and_then(|v| v.as_object()) {
+            for (k, v) in map {
+                let t = v.get("type").and_then(|x| x.as_str()).unwrap_or("number");
+                inputs.push((k.clone(), t.to_string()));
+            }
+        }
+    }
+
+    let code = match lang {
+        "dart" => {
+            let mut s = format!(
+                "// GENERATED BY `rmx codegen` — DO NOT EDIT\nimport 'package:rmx_flutter/rmx_flutter.dart';\n\nclass {name}Controller extends RmxController {{\n"
+            );
+            for (k, t) in &inputs {
+                let m = to_pascal(k);
+                match t.as_str() {
+                    "trigger" => s.push_str(&format!("  void fire{m}() => fire('{k}');\n")),
+                    "bool" => s.push_str(&format!("  void set{m}(bool v) => setBool('{k}', v);\n")),
+                    _ => s.push_str(&format!("  void set{m}(double v) => setNumber('{k}', v);\n")),
+                }
+            }
+            s.push_str("}\n");
+            s
+        }
+        "ts" => {
+            let mut num_fields = Vec::new();
+            let mut trig_fields = Vec::new();
+            for (k, t) in &inputs {
+                if t == "trigger" {
+                    trig_fields.push(format!("  {k}?: number;"));
+                } else if t == "bool" {
+                    num_fields.push(format!("  {k}?: boolean;"));
+                } else {
+                    num_fields.push(format!("  {k}?: number;"));
+                }
+            }
+            format!(
+                "// GENERATED BY `rmx codegen` — DO NOT EDIT\nexport interface {name}Inputs {{\n{}\n}}\nexport interface {name}Triggers {{\n{}\n}}\n",
+                num_fields.join("\n"),
+                trig_fields.join("\n")
+            )
+        }
+        _ => return Err(format!("Unsupported codegen target '{lang}' (use 'dart' or 'ts').")),
+    };
+
+    if let Some(parent) = out.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(out, code).map_err(|e| e.to_string())?;
+    println!("Generated {} ({lang})", out.display());
+    Ok(())
+}
+
+fn extract_attr(tag: &str, attr: &str) -> Option<String> {
+    let pat1 = format!("{attr}=\"");
+    if let Some(i) = tag.find(&pat1) {
+        let rest = &tag[i + pat1.len()..];
+        if let Some(j) = rest.find('"') {
+            return Some(rest[..j].to_string());
+        }
+    }
+    let pat2 = format!("{attr}='");
+    if let Some(i) = tag.find(&pat2) {
+        let rest = &tag[i + pat2.len()..];
+        if let Some(j) = rest.find('\'') {
+            return Some(rest[..j].to_string());
+        }
+    }
+    None
+}
+
+fn cmd_svg2rmx(svg_path: &Path, out_path: &Path) -> Result<(), String> {
+    let raw = fs::read_to_string(svg_path).map_err(|e| e.to_string())?;
+    let mut w = 512.0_f64;
+    let mut h = 512.0_f64;
+    if let Some(svg_start) = raw.find("<svg") {
+        if let Some(end) = raw[svg_start..].find('>') {
+            let tag = &raw[svg_start..svg_start + end];
+            if let Some(vb) = extract_attr(tag, "viewBox") {
+                let parts: Vec<f64> = vb.split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|s| !s.is_empty())
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
+                if parts.len() == 4 {
+                    w = parts[2];
+                    h = parts[3];
+                }
+            }
+        }
+    }
+
+    let mut nodes = Vec::new();
+    let mut idx = 0usize;
+    let mut cursor = 0usize;
+    while let Some(pos) = raw[cursor..].find('<') {
+        let abs = cursor + pos;
+        let Some(end) = raw[abs..].find('>') else { break };
+        let tag = &raw[abs..abs + end + 1];
+        cursor = abs + end + 1;
+
+        if tag.starts_with("<rect") {
+            idx += 1;
+            let rw = extract_attr(tag, "width").and_then(|s| s.parse::<f64>().ok()).unwrap_or(50.0);
+            let rh = extract_attr(tag, "height").and_then(|s| s.parse::<f64>().ok()).unwrap_or(50.0);
+            let rx = extract_attr(tag, "x").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0) + rw / 2.0;
+            let ry = extract_attr(tag, "y").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0) + rh / 2.0;
+            let cr = extract_attr(tag, "rx").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+            let fill = extract_attr(tag, "fill").unwrap_or_else(|| "#FF1A73E8".to_string());
+            nodes.push(json!({
+                "id": extract_attr(tag, "id").unwrap_or_else(|| format!("rect_{idx}")),
+                "type": "rect",
+                "x": rx, "y": ry, "width": rw, "height": rh, "cornerRadius": cr, "fill": fill
+            }));
+        } else if tag.starts_with("<circle") || tag.starts_with("<ellipse") {
+            idx += 1;
+            let cx = extract_attr(tag, "cx").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+            let cy = extract_attr(tag, "cy").and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+            let r = extract_attr(tag, "r").and_then(|s| s.parse::<f64>().ok());
+            let rx = extract_attr(tag, "rx").and_then(|s| s.parse::<f64>().ok()).or(r).unwrap_or(25.0);
+            let ry = extract_attr(tag, "ry").and_then(|s| s.parse::<f64>().ok()).or(r).unwrap_or(25.0);
+            let fill = extract_attr(tag, "fill").unwrap_or_else(|| "#FF1A73E8".to_string());
+            nodes.push(json!({
+                "id": extract_attr(tag, "id").unwrap_or_else(|| format!("ellipse_{idx}")),
+                "type": "ellipse",
+                "x": cx, "y": cy, "width": rx * 2.0, "height": ry * 2.0, "fill": fill
+            }));
+        } else if tag.starts_with("<path") {
+            if let Some(d) = extract_attr(tag, "d") {
+                idx += 1;
+                let fill = extract_attr(tag, "fill").filter(|f| f != "none");
+                let stroke = extract_attr(tag, "stroke").filter(|s| s != "none").map(|p| json!({
+                    "paint": p,
+                    "width": extract_attr(tag, "stroke-width").and_then(|s| s.parse::<f64>().ok()).unwrap_or(2.0)
+                }));
+                let mut obj = json!({
+                    "id": extract_attr(tag, "id").unwrap_or_else(|| format!("path_{idx}")),
+                    "type": "path",
+                    "d": d
+                });
+                if let Some(f) = fill { obj["fill"] = json!(f); }
+                if let Some(s) = stroke { obj["stroke"] = s; }
+                nodes.push(obj);
+            }
+        }
+    }
+
+    let scene = json!({
+        "rmx": "1.0",
+        "artboard": { "name": svg_path.file_stem().and_then(|s| s.to_str()).unwrap_or("ImportedSvg"), "width": w, "height": h },
+        "nodes": nodes,
+        "animations": { "Idle": { "duration": 60, "fps": 60, "loop": "loop", "tracks": [] } }
+    });
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(out_path, serde_json::to_string_pretty(&scene).unwrap()).map_err(|e| e.to_string())?;
+    println!("Converted {} -> {} ({} nodes)", svg_path.display(), out_path.display(), nodes.len());
+    Ok(())
+}
+
+fn flag_val<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
+    args.windows(2).find(|w| w[0] == key).map(|w| w[1].as_str())
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.is_empty() {
+        eprintln!("Usage: rmx <verify|inspect|build|codegen|svg2rmx> <project> [--out PATH] [--lang dart|ts]");
+        return ExitCode::from(2);
+    }
+    let cmd = args[0].as_str();
+    let target = args.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    let res: Result<(), String> = match cmd {
+        "verify" => load_scene(&target).and_then(|(s, _, b)| {
+            let e = verify_scene(&s, &b);
+            if e.is_empty() { println!("OK: {} verified (0 errors)", target.display()); Ok(()) } else { Err(e.join("\n")) }
+        }),
+        "inspect" => load_scene(&target).map(|(s, _, b)| {
+            let errs = verify_scene(&s, &b);
+            println!("{}", serde_json::to_string_pretty(&json!({
+                "artboard": s.artboard,
+                "assets": s.assets.keys().collect::<Vec<_>>(),
+                "animations": s.animations.keys().collect::<Vec<_>>(),
+                "stateMachines": s.state_machines.keys().collect::<Vec<_>>(),
+                "errors": errs
+            })).unwrap());
+        }),
+        "build" => {
+            let out = PathBuf::from(flag_val(&args, "--out").unwrap_or("build/scene.rmxb"));
+            cmd_build(&target, &out)
+        }
+        "codegen" => {
+            let lang = flag_val(&args, "--lang").unwrap_or("ts");
+            let out = PathBuf::from(flag_val(&args, "--out").unwrap_or(if lang == "dart" { "build/rmx_bindings.dart" } else { "build/rmx_bindings.ts" }));
+            cmd_codegen(&target, lang, &out)
+        }
+        "svg2rmx" => {
+            let out = PathBuf::from(flag_val(&args, "--out").unwrap_or("scene.rmx.json"));
+            cmd_svg2rmx(&target, &out)
+        }
+        _ => Err(format!("Unknown command '{cmd}'")),
+    };
+    match res {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(msg) => {
+            eprintln!("ERROR: {msg}");
+            ExitCode::FAILURE
+        }
+    }
+}

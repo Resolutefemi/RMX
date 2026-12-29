@@ -276,13 +276,16 @@ class _RmxPainter extends CustomPainter {
       for (final dynamic ch in (n['children'] as List<dynamic>?) ?? <dynamic>[]) {
         _drawNode(canvas, ch as Map<String, dynamic>, ov, op);
       }
+    } else if (type == 'path' && n['d'] != null) {
+      final ui.Path p = _parseSvgPath(n['d'].toString());
+      final Paint? fillPaint = _buildFillPaint(n['fill'], Rect.fromLTWH(-120, -120, 240, 240), op);
+      if (fillPaint != null) canvas.drawPath(p, fillPaint);
     } else if (type == 'rect' || type == 'ellipse') {
       final double w = ((n['width'] as num?) ?? 0).toDouble();
       final double h = ((n['height'] as num?) ?? 0).toDouble();
       final Rect rect = Rect.fromCenter(center: Offset.zero, width: w, height: h);
-      final Object? fill = n['fill'];
-      if (fill is String) {
-        final Paint p = Paint()..color = _parseHex(fill).withValues(alpha: _parseHex(fill).a * op);
+      final Paint? p = _buildFillPaint(n['fill'], rect, op);
+      if (p != null) {
         if (type == 'ellipse') {
           canvas.drawOval(rect, p);
         } else {
@@ -305,6 +308,80 @@ class _RmxPainter extends CustomPainter {
       }
     }
     canvas.restore();
+  }
+
+  static Paint? _buildFillPaint(Object? fill, Rect bounds, double op) {
+    if (fill is String) {
+      final Color c = _parseHex(fill);
+      return Paint()..color = c.withValues(alpha: c.a * op);
+    }
+    if (fill is Map<String, dynamic>) {
+      final List<dynamic> rawStops = (fill['stops'] as List<dynamic>?) ?? <dynamic>[];
+      if (rawStops.length >= 2) {
+        final List<double> stops = <double>[];
+        final List<Color> colors = <Color>[];
+        for (final dynamic s in rawStops) {
+          final List<dynamic> pair = s as List<dynamic>;
+          stops.add((pair[0] as num).toDouble());
+          final Color c = _parseHex(pair[1].toString());
+          colors.add(c.withValues(alpha: c.a * op));
+        }
+        if (fill['type'] == 'linear') {
+          return Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(((fill['x1'] as num?) ?? 0).toDouble(), ((fill['y1'] as num?) ?? bounds.top).toDouble()),
+              Offset(((fill['x2'] as num?) ?? 0).toDouble(), ((fill['y2'] as num?) ?? bounds.bottom).toDouble()),
+              colors,
+              stops,
+            );
+        }
+        return Paint()
+          ..shader = ui.Gradient.radial(
+            Offset(((fill['x1'] as num?) ?? 0).toDouble(), ((fill['y1'] as num?) ?? 0).toDouble()),
+            ((fill['r'] as num?) ?? bounds.width / 2).toDouble(),
+            colors,
+            stops,
+          );
+      }
+    }
+    return null;
+  }
+
+  static ui.Path _parseSvgPath(String d) {
+    final ui.Path p = ui.Path();
+    final List<String> tokens = RegExp(r'[MLCZmlcz]|-?\d*\.?\d+')
+        .allMatches(d)
+        .map((Match m) => m.group(0)!)
+        .toList();
+    int i = 0;
+    String cmd = '';
+    while (i < tokens.length) {
+      if (RegExp(r'^[MLCZmlcz]$').hasMatch(tokens[i])) {
+        cmd = tokens[i++];
+        if (cmd == 'Z' || cmd == 'z') {
+          p.close();
+        }
+        continue;
+      }
+      if (cmd == 'M' && i + 1 < tokens.length) {
+        p.moveTo(double.parse(tokens[i++]), double.parse(tokens[i++]));
+        cmd = 'L';
+      } else if (cmd == 'L' && i + 1 < tokens.length) {
+        p.lineTo(double.parse(tokens[i++]), double.parse(tokens[i++]));
+      } else if (cmd == 'C' && i + 5 < tokens.length) {
+        p.cubicTo(
+          double.parse(tokens[i++]),
+          double.parse(tokens[i++]),
+          double.parse(tokens[i++]),
+          double.parse(tokens[i++]),
+          double.parse(tokens[i++]),
+          double.parse(tokens[i++]),
+        );
+      } else {
+        i++;
+      }
+    }
+    return p;
   }
 
   static Color _parseHex(String hex) {

@@ -13,21 +13,19 @@
     },
     {
       "id": "outer_flame",
-      "type": "ellipse",
+      "type": "path",
       "x": 160,
-      "y": 176,
-      "width": 144,
-      "height": 176,
-      "fill": { "type": "linear", "x1": 0, "y1": -88, "x2": 0, "y2": 88, "stops": [[0, "#FFFFD54F"], [1, "#FFFF5500"]] }
+      "y": 236,
+      "d": "M 0 -176 C 28 -132 72 -96 72 -56 C 72 -12 38 0 0 0 C -38 0 -72 -12 -72 -56 C -72 -96 -28 -132 0 -176 Z",
+      "fill": { "type": "linear", "x1": 0, "y1": -176, "x2": 0, "y2": 0, "stops": [[0, "#FFFFD54F"], [0.45, "#FFFF9600"], [1, "#FFFF5500"]] }
     },
     {
       "id": "inner_tongue",
-      "type": "ellipse",
+      "type": "path",
       "x": 160,
-      "y": 192,
-      "width": 76,
-      "height": 102,
-      "fill": { "type": "linear", "x1": 0, "y1": -51, "x2": 0, "y2": 51, "stops": [[0, "#FFFFF9C4"], [1, "#FFFFC800"]] }
+      "y": 226,
+      "d": "M 0 -102 C 16 -74 38 -56 38 -32 C 38 -8 20 0 0 0 C -20 0 -38 -8 -38 -32 C -38 -56 -16 -74 0 -102 Z",
+      "fill": { "type": "linear", "x1": 0, "y1": -102, "x2": 0, "y2": 0, "stops": [[0, "#FFFFF9C4"], [1, "#FFFFC800"]] }
     },
     { "id": "ember_1", "type": "ellipse", "x": 122, "y": 130, "width": 12, "height": 12, "fill": "#FFFFD54F" },
     { "id": "ember_2", "type": "ellipse", "x": 200, "y": 148, "width": 10, "height": 10, "fill": "#FFFF9600" }

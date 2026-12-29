@@ -23,7 +23,7 @@ export interface RmxAnimation {
 
 export interface RmxNode {
   id: string;
-  type: 'group' | 'rect' | 'ellipse' | 'image';
+  type: 'group' | 'rect' | 'ellipse' | 'path' | 'image';
   x?: number;
   y?: number;
   rotation?: number;
@@ -33,8 +33,9 @@ export interface RmxNode {
   width?: number;
   height?: number;
   cornerRadius?: number;
+  d?: string;
   fill?: string | { type: 'linear' | 'radial'; x1?: number; y1?: number; x2?: number; y2?: number; r?: number; stops: [number, string][] };
-  stroke?: { paint: string; width?: number };
+  stroke?: { paint: string; width?: number; cap?: CanvasLineCap };
   asset?: string;
   children?: RmxNode[];
 }
@@ -187,6 +188,28 @@ export function RmxPlayer({
 
       if (node.type === 'group') {
         for (const ch of node.children ?? []) drawNode(ch, overrides);
+      } else if (node.type === 'path' && node.d) {
+        const p2d = new Path2D(node.d);
+        if (node.fill) {
+          if (typeof node.fill === 'string') {
+            ctx.fillStyle = toCssColor(node.fill);
+          } else if (node.fill.type === 'linear') {
+            const g = ctx.createLinearGradient(node.fill.x1 ?? 0, node.fill.y1 ?? -80, node.fill.x2 ?? 0, node.fill.y2 ?? 80);
+            for (const [stop, col] of node.fill.stops) g.addColorStop(stop, toCssColor(col));
+            ctx.fillStyle = g;
+          } else {
+            const g = ctx.createRadialGradient(node.fill.x1 ?? 0, node.fill.y1 ?? 0, 0, node.fill.x1 ?? 0, node.fill.y1 ?? 0, node.fill.r ?? 100);
+            for (const [stop, col] of node.fill.stops) g.addColorStop(stop, toCssColor(col));
+            ctx.fillStyle = g;
+          }
+          ctx.fill(p2d);
+        }
+        if (node.stroke) {
+          ctx.strokeStyle = toCssColor(node.stroke.paint);
+          ctx.lineWidth = node.stroke.width ?? 2;
+          ctx.lineCap = node.stroke.cap ?? 'round';
+          ctx.stroke(p2d);
+        }
       } else if (node.type === 'rect' || node.type === 'ellipse') {
         ctx.beginPath();
         if (node.type === 'ellipse') {

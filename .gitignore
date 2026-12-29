@@ -1,5 +1,7 @@
 build/
 dist/
+target/
+cli/rust/target/
 node_modules/
 __pycache__/
 *.pyc
