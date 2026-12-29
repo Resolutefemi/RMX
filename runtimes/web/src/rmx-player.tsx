@@ -55,11 +55,14 @@ export interface RmxNode {
 
 export interface RmxConstraint {
   id: string;
-  type: 'pointerFollow';
+  type: 'pointerFollow' | 'ik2';
   target: string;
   anchorX: number;
   anchorY: number;
   maxDistance: number;
+  lowerId?: string;
+  len1?: number;
+  len2?: number;
 }
 
 export interface RmxScene {
@@ -421,7 +424,7 @@ export function RmxPlayer({
       }
       pendingTriggersRef.current.clear();
 
-      // Apply pointerFollow constraints (real-time cursor/touch eye tracking)
+      // Apply constraints (pointerFollow + 2-bone IK)
       if (pointerRef.current && scene.constraints?.length) {
         const ptr = pointerRef.current;
         for (const c of scene.constraints) {
@@ -433,6 +436,19 @@ export function RmxPlayer({
             overrides[c.target] ??= {};
             overrides[c.target].x = c.anchorX + dx * scale;
             overrides[c.target].y = c.anchorY + dy * scale;
+          } else if (c.type === 'ik2' && c.lowerId && c.len1 && c.len2) {
+            const dx = ptr.x - c.anchorX;
+            const dy = ptr.y - c.anchorY;
+            const d = Math.min(c.len1 + c.len2 - 0.01, Math.max(Math.abs(c.len1 - c.len2) + 0.01, Math.hypot(dx, dy)));
+            const baseAngle = Math.atan2(dy, dx);
+            const cosA = (c.len1 * c.len1 + d * d - c.len2 * c.len2) / (2 * c.len1 * d);
+            const cosB = (c.len1 * c.len1 + c.len2 * c.len2 - d * d) / (2 * c.len1 * c.len2);
+            const a1 = baseAngle - Math.acos(Math.max(-1, Math.min(1, cosA)));
+            const a2 = Math.PI - Math.acos(Math.max(-1, Math.min(1, cosB)));
+            overrides[c.target] ??= {};
+            overrides[c.target].rotation = a1;
+            overrides[c.lowerId] ??= {};
+            overrides[c.lowerId].rotation = a2;
           }
         }
       }

@@ -562,3 +562,35 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verify_valid_scene_passes() {
+        let val = json!({
+            "rmx": "1.0",
+            "artboard": { "name": "Box", "width": 100, "height": 100 },
+            "nodes": [{ "id": "b1", "type": "rect", "width": 40, "height": 40 }],
+            "animations": {}
+        });
+        let scene: Scene = serde_json::from_value(val).unwrap();
+        assert!(verify_scene(&scene, Path::new(".")).is_empty());
+    }
+
+    #[test]
+    fn verify_catches_missing_animation_target() {
+        let val = json!({
+            "rmx": "1.0",
+            "artboard": { "name": "Box", "width": 100, "height": 100 },
+            "nodes": [{ "id": "b1", "type": "rect", "width": 40, "height": 40 }],
+            "animations": {
+                "Idle": { "duration": 60, "tracks": [{ "target": "ghost", "property": "x", "keyframes": [{"frame": 0, "value": 0}] }] }
+            }
+        });
+        let scene: Scene = serde_json::from_value(val).unwrap();
+        let errs = verify_scene(&scene, Path::new("."));
+        assert!(errs.iter().any(|e| e.contains("ghost")));
+    }
+}

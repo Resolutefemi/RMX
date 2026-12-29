@@ -43,6 +43,11 @@
     </aside>
     <section class="stage">
       <canvas id="cv" width="320" height="320"></canvas>
+      <div style="display:flex;align-items:center;gap:10px;width:320px;">
+        <button id="playBtn" class="btn primary" onclick="togglePlay()">Pause</button>
+        <input id="scrubber" type="range" min="0" max="120" value="0" style="flex:1;accent-color:#1a73e8;" oninput="scrubFrame(Number(this.value))" />
+        <span id="frameReadout" style="font-family:monospace;font-size:12px;width:48px;text-align:right;">f:0</span>
+      </div>
       <div style="font-size:12px;color:#94a3b8;">Move mouse over canvas for pointerFollow · Click shapes for listeners</div>
     </section>
     <aside class="right">
@@ -113,12 +118,17 @@
       }
     };
 
-    let scene = null, frame = 0, curState = null, ptr = null;
+    let scene = null, frame = 0, curState = null, ptr = null, playing = true;
     const pending = new Set();
     const cv = document.getElementById('cv');
     const ctx = cv.getContext('2d');
     const ed = document.getElementById('editor');
     const errEl = document.getElementById('err');
+    const scrubber = document.getElementById('scrubber');
+    const frameReadout = document.getElementById('frameReadout');
+    const playBtn = document.getElementById('playBtn');
+    window.togglePlay = () => { playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; };
+    window.scrubFrame = (v) => { playing = false; playBtn.textContent = 'Play'; frame = v; frameReadout.textContent = 'f:' + Math.round(frame); };
 
     function toCss(hex) {
       const h = hex.replace('#', '');
@@ -205,9 +215,14 @@
         const animName = layer?.states?.[curState]?.animation;
         const anim = animName ? scene.animations[animName] : null;
         if (anim) {
-          frame += 1;
-          if (anim.loop === 'loop') frame %= anim.duration;
-          else if (frame > anim.duration) frame = anim.duration;
+          scrubber.max = Math.max(1, anim.duration || 60);
+          if (playing) {
+            frame += 1;
+            if (anim.loop === 'loop') frame %= anim.duration;
+            else if (frame > anim.duration) frame = anim.duration;
+            scrubber.value = Math.round(frame);
+            frameReadout.textContent = 'f:' + Math.round(frame);
+          }
           for (const tr of (layer.transitions || [])) {
             if ((tr.from === '*' || tr.from === curState) && tr.to !== curState) {
               if (tr.exitTime !== undefined && (frame / anim.duration) * 100 < tr.exitTime) continue;

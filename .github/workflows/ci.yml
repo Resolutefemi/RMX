@@ -17,9 +17,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: cli/rust
-      - name: Build release CLI
+      - name: Run Rust unit tests & build release CLI
         working-directory: cli/rust
-        run: cargo build --release
+        run: |
+          cargo test
+          cargo build --release
       - name: Verify, build .rmxb, and generate Dart/TS bindings
         run: |
           RMX=./cli/rust/target/release/rmx
@@ -56,11 +58,12 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Analyze rmx_flutter
+      - name: Analyze & test rmx_flutter
         working-directory: runtimes/flutter
         run: |
           flutter pub get
           flutter analyze
+          flutter test
 
   web-runtime:
     name: Web Runtime (@rmx/react typecheck)

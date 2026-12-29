@@ -406,6 +406,19 @@ class _RmxPainter extends CustomPainter {
           final Map<String, double> m = ov.putIfAbsent(c['target'].toString(), () => <String, double>{});
           m['x'] = ax + dx * scale;
           m['y'] = ay + dy * scale;
+        } else if (c['type'] == 'ik2' && c['lowerId'] != null) {
+          final double ax = ((c['anchorX'] as num?) ?? 0).toDouble();
+          final double ay = ((c['anchorY'] as num?) ?? 0).toDouble();
+          final double l1 = ((c['len1'] as num?) ?? 50).toDouble();
+          final double l2 = ((c['len2'] as num?) ?? 50).toDouble();
+          final double dx = pointer!.dx - ax;
+          final double dy = pointer!.dy - ay;
+          final double d = math.sqrt(dx * dx + dy * dy).clamp((l1 - l2).abs() + 0.01, l1 + l2 - 0.01);
+          final double base = math.atan2(dy, dx);
+          final double cosA = ((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)).clamp(-1.0, 1.0);
+          final double cosB = ((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2)).clamp(-1.0, 1.0);
+          ov.putIfAbsent(c['target'].toString(), () => <String, double>{})['rotation'] = base - math.acos(cosA);
+          ov.putIfAbsent(c['lowerId'].toString(), () => <String, double>{})['rotation'] = math.pi - math.acos(cosB);
         }
       }
     }
