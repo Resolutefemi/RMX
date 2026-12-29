@@ -4,6 +4,26 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { PrismCopyCard } from '@/components/PrismCopyCard';
+import { FaqAccordion } from '@/components/FaqAccordion';
+
+const PRICING_FAQS = [
+  {
+    q: 'Is RMX really free for commercial apps?',
+    a: 'Yes. RMX is released under the permissive MIT License. You can ship unlimited commercial mobile, desktop, and web apps with zero royalties and zero watermarks.',
+  },
+  {
+    q: 'Do I need an account or cloud subscription to use RMX Studio?',
+    a: 'No. Use RMX Studio directly in the browser or run `rmx studio . --port 4173` completely offline on your own machine.',
+  },
+  {
+    q: 'What is the difference between `.rmx.json` and `.rmxb`?',
+    a: '`.rmx.json` is the human-readable source format designed for Git diffs and AI agents. `.rmxb` is the compact zlib-compressed binary bundle with embedded assets for production apps.',
+  },
+  {
+    q: 'Does the Flutter runtime require Android NDK or C++ compilation?',
+    a: 'No. `rmx_flutter` is 100% pure Dart built on `package:flutter/widgets.dart` with zero native C++ dependencies.',
+  },
+];
 
 const TIERS = [
   {
@@ -169,6 +189,10 @@ export default function PricingPage() {
             label="BUILD WITH YOUR CODING AGENT"
             command="rmx png2rig mascot.png --out ./mascot && rmx verify ./mascot && rmx build ./mascot --out mascot.rmxb"
           />
+        </div>
+
+        <div className="mt-10">
+          <FaqAccordion title="QUESTIONS ABOUT PLANS AND LICENSE" items={PRICING_FAQS} />
         </div>
       </div>
     </div>

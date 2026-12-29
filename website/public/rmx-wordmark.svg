@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" fill="none">
+  <rect x="0" y="4" width="48" height="48" rx="11" fill="#000000" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+  <path d="M11 39V17h11.2l7.1 7.1L36.4 17v11.2l-3.3-3.3-3.7 3.7-3.4-3.4-3.7 3.7 13.4 10.1h-6.3L21 32.3 16 39H11zm4.9-18v9.5l5.4-7.6-1.9-1.9h-3.5z" fill="#FFFFFF"/>
+  <polygon points="33.5,30.5 36.5,33.5 33.5,36.5 30.5,33.5" fill="#3084FF"/>
+  <text x="64" y="38" fill="#FFFFFF" font-family="Orbitron, Inter, system-ui, sans-serif" font-size="30" font-weight="900" letter-spacing="4">RMX</text>
+</svg>

@@ -216,7 +216,36 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-14 grid gap-6 md:grid-cols-3">
+          <div className="mt-14 overflow-hidden rounded-[6px] border border-white/10 bg-black">
+            <div className="flex items-center justify-between border-b border-white/10 bg-[#121212] px-4 py-2 font-mono text-[11px] text-white/60">
+              <span>RMX STUDIO · LIVE INTERACTIVE PREVIEW</span>
+              <Link href="/studio?preset=eyes" className="text-white hover:underline">
+                OPEN FULL EDITOR →
+              </Link>
+            </div>
+            <div className="grid items-center gap-6 bg-[#070707] dot-grid p-8 md:grid-cols-3">
+              <div className="flex flex-col items-center">
+                <RmxPlayer scene={RMX_PRESETS[0].scene} width={180} height={180} />
+                <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
+                  Trigger Listener
+                </span>
+              </div>
+              <div className="flex flex-col items-center">
+                <RmxPlayer scene={RMX_PRESETS[1].scene} width={180} height={180} />
+                <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
+                  PointerFollow
+                </span>
+              </div>
+              <div className="flex flex-col items-center">
+                <RmxPlayer scene={RMX_PRESETS[3].scene} width={180} height={180} />
+                <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
+                  Particle Emitter
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
             {BENTO_FEATURES.map((f) => (
               <div
                 key={f.title}
