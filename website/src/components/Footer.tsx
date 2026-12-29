@@ -124,8 +124,8 @@ export function Footer() {
 
         <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row sm:items-center">
           <div>
-            <div className="font-display text-lg font-black tracking-wider text-white">RMX</div>
-            <p className="mt-1 text-xs text-white/45">
+            <img src="/rmx-wordmark.svg" alt="RMX" width={78} height={22} className="h-[22px] w-auto" />
+            <p className="mt-2 text-xs text-white/45">
               Open-source interactive motion engine · MIT License · Zero watermarks · © {new Date().getFullYear()}
             </p>
           </div>

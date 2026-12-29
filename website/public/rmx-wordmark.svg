@@ -1,6 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" fill="none">
-  <rect x="0" y="4" width="48" height="48" rx="11" fill="#000000" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
-  <path d="M11 39V17h11.2l7.1 7.1L36.4 17v11.2l-3.3-3.3-3.7 3.7-3.4-3.4-3.7 3.7 13.4 10.1h-6.3L21 32.3 16 39H11zm4.9-18v9.5l5.4-7.6-1.9-1.9h-3.5z" fill="#FFFFFF"/>
-  <polygon points="33.5,30.5 36.5,33.5 33.5,36.5 30.5,33.5" fill="#3084FF"/>
-  <text x="64" y="38" fill="#FFFFFF" font-family="Orbitron, Inter, system-ui, sans-serif" font-size="30" font-weight="900" letter-spacing="4">RMX</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 100" fill="none">
+  <!-- R (chamfered geometric) -->
+  <path fill="#FFFFFF" fill-rule="evenodd" clip-rule="evenodd" d="M12 12H80L98 30V44L80 62H72L98 88H76L50 62H29V88H12V12ZM29 28V46H70L79 37L70 28H29Z"/>
+  <!-- M (sharp V valley) -->
+  <path fill="#FFFFFF" d="M122 12H142L173 50L204 12H224V88H207V38L173 78L139 38V88H122V12Z"/>
+  <!-- X main top-left to bottom-right stroke -->
+  <path fill="#FFFFFF" d="M244 12H268L348 88H324L244 12Z"/>
+  <!-- X lower-left leg -->
+  <path fill="#FFFFFF" d="M286 52L299 64L268 88H244L286 52Z"/>
+  <!-- X upper-right electric blue keyframe diamond -->
+  <polygon fill="#3084FF" points="315,21 327,32 316,44 304,33"/>
+  <!-- X upper-right white triangle cap -->
+  <polygon fill="#FFFFFF" points="325,12 348,12 336,24"/>
 </svg>

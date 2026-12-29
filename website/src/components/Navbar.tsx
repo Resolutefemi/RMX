@@ -64,10 +64,9 @@ export function Navbar() {
       onMouseLeave={() => setOpenMenu(null)}
     >
       <div className="rn-col flex h-16 items-center gap-7">
-        {/* Geometric SVG Mark */}
-        <Link href="/" className="flex shrink-0 items-center gap-2 text-white">
-          <img src="/rmx-mark.svg" alt="RMX Logo" width={26} height={26} className="rounded-[6px]" />
-          <span className="font-display text-sm font-black tracking-wider text-white">RMX</span>
+        {/* RMX Wordmark Logo */}
+        <Link href="/" className="flex shrink-0 items-center" aria-label="RMX Home">
+          <img src="/rmx-wordmark.svg" alt="RMX" width={78} height={22} className="h-[22px] w-auto" />
         </Link>
 
         {/* Primary Nav */}
