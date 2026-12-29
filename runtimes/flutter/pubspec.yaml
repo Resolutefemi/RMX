@@ -1,0 +1,11 @@
+name: rmx_flutter
+description: Pure-Dart, zero-NDK, watermark-free Flutter runtime for RMX interactive motion files.
+version: 0.1.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter

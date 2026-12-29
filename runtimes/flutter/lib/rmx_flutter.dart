@@ -1,0 +1,345 @@
+library rmx_flutter;
+
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+/// Drives inputs and one-shot triggers on an [RmxPlayer] widget.
+class RmxController extends ChangeNotifier {
+  final Map<String, Object> _inputs = <String, Object>{};
+  final Set<String> _pendingTriggers = <String>{};
+
+  void setNumber(String name, double value) {
+    if (_inputs[name] == value) return;
+    _inputs[name] = value;
+    notifyListeners();
+  }
+
+  void setBool(String name, bool value) {
+    if (_inputs[name] == value) return;
+    _inputs[name] = value;
+    notifyListeners();
+  }
+
+  void fire(String trigger) {
+    _pendingTriggers.add(trigger);
+    notifyListeners();
+  }
+
+  Object? valueOf(String name) => _inputs[name];
+
+  bool consumeTrigger(String name) => _pendingTriggers.remove(name);
+}
+
+/// Pure-Dart, zero-NDK player for `.rmx.json` scenes.
+class RmxPlayer extends StatefulWidget {
+  const RmxPlayer.asset(
+    this.assetPath, {
+    super.key,
+    this.controller,
+    this.width,
+    this.height,
+    this.onTap,
+  });
+
+  final String assetPath;
+  final RmxController? controller;
+  final double? width;
+  final double? height;
+  final VoidCallback? onTap;
+
+  @override
+  State<RmxPlayer> createState() => _RmxPlayerState();
+}
+
+class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMixin {
+  Map<String, dynamic>? _scene;
+  final Map<String, ui.Image> _images = <String, ui.Image>{};
+  final List<_LayerState> _layers = <_LayerState>[];
+  late final Ticker _ticker;
+  Duration _lastElapsed = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick)..start();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final String raw = await rootBundle.loadString(widget.assetPath);
+    final Map<String, dynamic> scene = jsonDecode(raw) as Map<String, dynamic>;
+    final String baseDir = widget.assetPath.contains('/')
+        ? widget.assetPath.substring(0, widget.assetPath.lastIndexOf('/'))
+        : '';
+
+    final Map<String, dynamic> assets =
+        (scene['assets'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    for (final MapEntry<String, dynamic> e in assets.entries) {
+      final String file = (e.value as Map<String, dynamic>)['file'].toString();
+      final String fullPath = baseDir.isEmpty ? file : '$baseDir/$file';
+      final ByteData data = await rootBundle.load(fullPath);
+      final ui.Codec codec =
+          await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final ui.FrameInfo fi = await codec.getNextFrame();
+      _images[e.key] = fi.image;
+    }
+
+    final Map<String, dynamic> art = scene['artboard'] as Map<String, dynamic>;
+    final String? smName = art['defaultStateMachine']?.toString();
+    final Map<String, dynamic>? sm = smName == null
+        ? null
+        : (scene['stateMachines'] as Map<String, dynamic>?)?[smName]
+            as Map<String, dynamic>?;
+    final List<dynamic> layers = (sm?['layers'] as List<dynamic>?) ?? <dynamic>[];
+    _layers
+      ..clear()
+      ..addAll(layers.map((dynamic l) {
+        final Map<String, dynamic> m = l as Map<String, dynamic>;
+        return _LayerState(def: m, current: m['entry'].toString());
+      }));
+
+    if (mounted) setState(() => _scene = scene);
+  }
+
+  void _onTick(Duration elapsed) {
+    if (_scene == null) return;
+    final double dt = ((elapsed - _lastElapsed).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    _lastElapsed = elapsed;
+
+    final Map<String, dynamic> anims =
+        (_scene!['animations'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final Map<String, dynamic> art = _scene!['artboard'] as Map<String, dynamic>;
+    final String? smName = art['defaultStateMachine']?.toString();
+    final Map<String, dynamic>? sm = smName == null
+        ? null
+        : (_scene!['stateMachines'] as Map<String, dynamic>?)?[smName]
+            as Map<String, dynamic>?;
+    final Map<String, dynamic> inputs =
+        (sm?['inputs'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+
+    for (final _LayerState ls in _layers) {
+      final Map<String, dynamic> states =
+          ls.def['states'] as Map<String, dynamic>;
+      final String? animName =
+          (states[ls.current] as Map<String, dynamic>?)?['animation']?.toString();
+      final Map<String, dynamic>? anim =
+          animName == null ? null : anims[animName] as Map<String, dynamic>?;
+      if (anim == null) continue;
+
+      final double fps = ((anim['fps'] as num?) ?? 60).toDouble();
+      final double dur = ((anim['duration'] as num?) ?? 60).toDouble();
+      ls.frame += dt * fps;
+      if (anim['loop'] == 'loop' && dur > 0) {
+        ls.frame %= dur;
+      } else if (ls.frame > dur) {
+        ls.frame = dur;
+      }
+
+      for (final dynamic rawTr
+          in (ls.def['transitions'] as List<dynamic>?) ?? <dynamic>[]) {
+        final Map<String, dynamic> tr = rawTr as Map<String, dynamic>;
+        final String from = tr['from'].toString();
+        final String to = tr['to'].toString();
+        if ((from != '*' && from != ls.current) || to == ls.current) continue;
+        final num? exitTime = tr['exitTime'] as num?;
+        if (exitTime != null && dur > 0 && (ls.frame / dur) * 100 < exitTime) {
+          continue;
+        }
+        bool ok = true;
+        final Map<String, dynamic>? cond =
+            tr['condition'] as Map<String, dynamic>?;
+        if (cond != null) {
+          final String inName = cond['input'].toString();
+          final Map<String, dynamic>? inDef =
+              inputs[inName] as Map<String, dynamic>?;
+          if (inDef?['type'] == 'trigger') {
+            ok = widget.controller?.consumeTrigger(inName) ?? false;
+          } else {
+            final Object? cur = widget.controller?.valueOf(inName) ?? inDef?['default'] ?? 0;
+            final Object? target = cond['value'] ?? 0;
+            ok = cur == target;
+          }
+        }
+        if (ok) {
+          ls.current = to;
+          ls.frame = 0;
+          break;
+        }
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_scene == null) {
+      return SizedBox(width: widget.width ?? 120, height: widget.height ?? 120);
+    }
+    final Map<String, dynamic> art = _scene!['artboard'] as Map<String, dynamic>;
+    final double aw = (art['width'] as num).toDouble();
+    final double ah = (art['height'] as num).toDouble();
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () {
+        widget.controller?.fire('onTap');
+        widget.onTap?.call();
+      },
+      child: SizedBox(
+        width: widget.width ?? aw,
+        height: widget.height ?? ah,
+        child: CustomPaint(
+          painter: _RmxPainter(scene: _scene!, images: _images, layers: _layers),
+        ),
+      ),
+    );
+  }
+}
+
+class _LayerState {
+  _LayerState({required this.def, required this.current});
+  final Map<String, dynamic> def;
+  String current;
+  double frame = 0;
+}
+
+class _RmxPainter extends CustomPainter {
+  _RmxPainter({required this.scene, required this.images, required this.layers});
+  final Map<String, dynamic> scene;
+  final Map<String, ui.Image> images;
+  final List<_LayerState> layers;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Map<String, dynamic> art = scene['artboard'] as Map<String, dynamic>;
+    final double aw = (art['width'] as num).toDouble();
+    final double ah = (art['height'] as num).toDouble();
+    final double scale = math.min(size.width / aw, size.height / ah);
+
+    canvas.save();
+    canvas.translate((size.width - aw * scale) / 2, (size.height - ah * scale) / 2);
+    canvas.scale(scale, scale);
+
+    final Map<String, Map<String, double>> ov = <String, Map<String, double>>{};
+    final Map<String, dynamic> anims =
+        (scene['animations'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    for (final _LayerState ls in layers) {
+      final String? animName =
+          ((ls.def['states'] as Map<String, dynamic>)[ls.current]
+              as Map<String, dynamic>?)?['animation']?.toString();
+      final Map<String, dynamic>? anim =
+          animName == null ? null : anims[animName] as Map<String, dynamic>?;
+      if (anim == null) continue;
+      for (final dynamic rawTr in (anim['tracks'] as List<dynamic>?) ?? <dynamic>[]) {
+        final Map<String, dynamic> tr = rawTr as Map<String, dynamic>;
+        ov.putIfAbsent(tr['target'].toString(), () => <String, double>{})[
+            tr['property'].toString()] = _evalTrack(
+          (tr['keyframes'] as List<dynamic>).cast<Map<String, dynamic>>(),
+          ls.frame,
+        );
+      }
+    }
+
+    for (final dynamic rawNode in (scene['nodes'] as List<dynamic>?) ?? <dynamic>[]) {
+      _drawNode(canvas, rawNode as Map<String, dynamic>, ov, 1.0);
+    }
+    canvas.restore();
+  }
+
+  void _drawNode(Canvas canvas, Map<String, dynamic> n, Map<String, Map<String, double>> ov, double alpha) {
+    final Map<String, double>? o = ov[n['id'].toString()];
+    final double x = o?['x'] ?? ((n['x'] as num?) ?? 0).toDouble();
+    final double y = o?['y'] ?? ((n['y'] as num?) ?? 0).toDouble();
+    final double rot = o?['rotation'] ?? ((n['rotation'] as num?) ?? 0).toDouble();
+    final double sx = o?['scaleX'] ?? ((n['scaleX'] as num?) ?? 1).toDouble();
+    final double sy = o?['scaleY'] ?? ((n['scaleY'] as num?) ?? 1).toDouble();
+    final double op = alpha * (o?['opacity'] ?? ((n['opacity'] as num?) ?? 1).toDouble());
+    if (op <= 0.005) return;
+
+    canvas.save();
+    canvas.translate(x, y);
+    if (rot != 0) canvas.rotate(rot);
+    if (sx != 1 || sy != 1) canvas.scale(sx, sy);
+
+    final String type = n['type'].toString();
+    if (type == 'group') {
+      for (final dynamic ch in (n['children'] as List<dynamic>?) ?? <dynamic>[]) {
+        _drawNode(canvas, ch as Map<String, dynamic>, ov, op);
+      }
+    } else if (type == 'rect' || type == 'ellipse') {
+      final double w = ((n['width'] as num?) ?? 0).toDouble();
+      final double h = ((n['height'] as num?) ?? 0).toDouble();
+      final Rect rect = Rect.fromCenter(center: Offset.zero, width: w, height: h);
+      final Object? fill = n['fill'];
+      if (fill is String) {
+        final Paint p = Paint()..color = _parseHex(fill).withValues(alpha: _parseHex(fill).a * op);
+        if (type == 'ellipse') {
+          canvas.drawOval(rect, p);
+        } else {
+          final double r = ((n['cornerRadius'] as num?) ?? 0).toDouble();
+          canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(r)), p);
+        }
+      }
+    } else if (type == 'image') {
+      final ui.Image? im = images[n['asset'].toString()];
+      if (im != null) {
+        final double w = ((n['width'] as num?) ?? im.width).toDouble();
+        final double h = ((n['height'] as num?) ?? im.height).toDouble();
+        final Paint p = Paint()..color = Colors.white.withValues(alpha: op);
+        canvas.drawImageRect(
+          im,
+          Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+          Rect.fromCenter(center: Offset.zero, width: w, height: h),
+          p,
+        );
+      }
+    }
+    canvas.restore();
+  }
+
+  static Color _parseHex(String hex) {
+    final String h = hex.replaceFirst('#', '');
+    final int v = int.parse(h.length == 6 ? 'FF$h' : h, radix: 16);
+    return Color(v);
+  }
+
+  static double _evalTrack(List<Map<String, dynamic>> kfs, double f) {
+    if (kfs.length == 1 || f <= (kfs.first['frame'] as num)) {
+      return (kfs.first['value'] as num).toDouble();
+    }
+    if (f >= (kfs.last['frame'] as num)) {
+      return (kfs.last['value'] as num).toDouble();
+    }
+    for (int i = 0; i < kfs.length - 1; i++) {
+      final Map<String, dynamic> a = kfs[i];
+      final Map<String, dynamic> b = kfs[i + 1];
+      final double af = (a['frame'] as num).toDouble();
+      final double bf = (b['frame'] as num).toDouble();
+      if (f >= af && f <= bf) {
+        final double t = bf <= af ? 0 : (f - af) / (bf - af);
+        final String ease = (a['ease'] ?? 'linear').toString();
+        final double e = ease == 'easeInOut'
+            ? (t < 0.5 ? 4 * t * t * t : 1 - math.pow(-2 * t + 2, 3) / 2)
+            : ease == 'spring'
+                ? (1 - math.exp(-6 * t) * math.cos(10 * t))
+                : t;
+        return (a['value'] as num).toDouble() +
+            ((b['value'] as num).toDouble() - (a['value'] as num).toDouble()) * e;
+      }
+    }
+    return (kfs.last['value'] as num).toDouble();
+  }
+
+  @override
+  bool shouldRepaint(covariant _RmxPainter oldDelegate) => true;
+}

@@ -1,0 +1,126 @@
+{
+  "rmx": "1.0",
+  "artboard": { "name": "RenanceRaccoon", "width": 420, "height": 420, "defaultStateMachine": "MascotSM" },
+  "assets": {
+    "wave": { "type": "image", "file": "assets/wave.webp" },
+    "thinking": { "type": "image", "file": "assets/thinking.webp" },
+    "confused": { "type": "image", "file": "assets/confused.webp" },
+    "excited": { "type": "image", "file": "assets/excited-jump.webp" },
+    "flame": { "type": "image", "file": "assets/flame.webp" },
+    "freeze": { "type": "image", "file": "assets/freeze.webp" },
+    "cry": { "type": "image", "file": "assets/cry.webp" },
+    "stopwatch": { "type": "image", "file": "assets/stopwatch.webp" }
+  },
+  "nodes": [
+    { "id": "shadow", "type": "ellipse", "x": 210, "y": 382, "width": 190, "height": 28, "fill": "#2E0F172A" },
+    {
+      "id": "mascot_rig",
+      "type": "group",
+      "x": 210,
+      "y": 374,
+      "children": [
+        { "id": "pose_wave", "type": "image", "asset": "wave", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 1 },
+        { "id": "pose_thinking", "type": "image", "asset": "thinking", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 0 },
+        { "id": "pose_confused", "type": "image", "asset": "confused", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 0 },
+        { "id": "pose_excited", "type": "image", "asset": "excited", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 0 },
+        { "id": "pose_flame", "type": "image", "asset": "flame", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 0 },
+        { "id": "pose_freeze", "type": "image", "asset": "freeze", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 0 },
+        { "id": "pose_cry", "type": "image", "asset": "cry", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 0 },
+        { "id": "pose_stopwatch", "type": "image", "asset": "stopwatch", "x": 0, "y": -176, "width": 352, "height": 352, "opacity": 0 }
+      ]
+    },
+    { "id": "hitbox", "type": "rect", "x": 210, "y": 210, "width": 340, "height": 360, "fill": "#00000000" }
+  ],
+  "animations": {
+    "IdleBreathe": {
+      "duration": 168,
+      "fps": 60,
+      "loop": "loop",
+      "tracks": [
+        {
+          "target": "mascot_rig",
+          "property": "scaleY",
+          "keyframes": [
+            { "frame": 0, "value": 1.0, "ease": "easeInOut" },
+            { "frame": 84, "value": 1.03, "ease": "easeInOut" },
+            { "frame": 168, "value": 1.0, "ease": "linear" }
+          ]
+        }
+      ]
+    },
+    "TapHop": {
+      "duration": 32,
+      "fps": 60,
+      "loop": "oneShot",
+      "tracks": [
+        {
+          "target": "mascot_rig",
+          "property": "y",
+          "keyframes": [
+            { "frame": 0, "value": 374, "ease": "easeOut" },
+            { "frame": 6, "value": 378, "ease": "easeOut" },
+            { "frame": 16, "value": 334, "ease": "spring" },
+            { "frame": 32, "value": 374, "ease": "linear" }
+          ]
+        }
+      ]
+    },
+    "MoodWave": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] },
+    "MoodThinking": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 0 }] }, { "target": "pose_thinking", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] },
+    "MoodConfused": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 0 }] }, { "target": "pose_confused", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] },
+    "MoodExcited": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 0 }] }, { "target": "pose_excited", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] },
+    "MoodFlame": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 0 }] }, { "target": "pose_flame", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] },
+    "MoodFreeze": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 0 }] }, { "target": "pose_freeze", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] },
+    "MoodCry": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 0 }] }, { "target": "pose_cry", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] },
+    "MoodStopwatch": { "duration": 1, "tracks": [{ "target": "pose_wave", "property": "opacity", "keyframes": [{ "frame": 0, "value": 0 }] }, { "target": "pose_stopwatch", "property": "opacity", "keyframes": [{ "frame": 0, "value": 1 }] }] }
+  },
+  "stateMachines": {
+    "MascotSM": {
+      "inputs": {
+        "mood": { "type": "number", "default": 0 },
+        "onTap": { "type": "trigger" }
+      },
+      "layers": [
+        {
+          "name": "Motion",
+          "entry": "Idle",
+          "states": {
+            "Idle": { "animation": "IdleBreathe" },
+            "Hop": { "animation": "TapHop" }
+          },
+          "transitions": [
+            { "from": "Idle", "to": "Hop", "condition": { "input": "onTap" } },
+            { "from": "Hop", "to": "Idle", "exitTime": 100 }
+          ]
+        },
+        {
+          "name": "Mood",
+          "entry": "Wave",
+          "states": {
+            "Wave": { "animation": "MoodWave" },
+            "Thinking": { "animation": "MoodThinking" },
+            "Confused": { "animation": "MoodConfused" },
+            "Excited": { "animation": "MoodExcited" },
+            "Flame": { "animation": "MoodFlame" },
+            "Freeze": { "animation": "MoodFreeze" },
+            "Cry": { "animation": "MoodCry" },
+            "Stopwatch": { "animation": "MoodStopwatch" }
+          },
+          "transitions": [
+            { "from": "*", "to": "Wave", "condition": { "input": "mood", "value": 0 } },
+            { "from": "*", "to": "Thinking", "condition": { "input": "mood", "value": 1 } },
+            { "from": "*", "to": "Confused", "condition": { "input": "mood", "value": 2 } },
+            { "from": "*", "to": "Excited", "condition": { "input": "mood", "value": 3 } },
+            { "from": "*", "to": "Flame", "condition": { "input": "mood", "value": 4 } },
+            { "from": "*", "to": "Freeze", "condition": { "input": "mood", "value": 5 } },
+            { "from": "*", "to": "Cry", "condition": { "input": "mood", "value": 6 } },
+            { "from": "*", "to": "Stopwatch", "condition": { "input": "mood", "value": 7 } }
+          ]
+        }
+      ],
+      "listeners": [
+        { "target": "hitbox", "event": "click", "action": "trigger", "input": "onTap" }
+      ]
+    }
+  }
+}

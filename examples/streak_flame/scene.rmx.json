@@ -1,0 +1,77 @@
+{
+  "rmx": "1.0",
+  "artboard": { "name": "StreakFlame", "width": 320, "height": 320, "defaultStateMachine": "FlameSM" },
+  "nodes": [
+    {
+      "id": "aura",
+      "type": "ellipse",
+      "x": 160,
+      "y": 176,
+      "width": 220,
+      "height": 220,
+      "fill": { "type": "radial", "r": 110, "stops": [[0, "#66FF9600"], [1, "#00FF9600"]] }
+    },
+    {
+      "id": "outer_flame",
+      "type": "ellipse",
+      "x": 160,
+      "y": 176,
+      "width": 144,
+      "height": 176,
+      "fill": { "type": "linear", "x1": 0, "y1": -88, "x2": 0, "y2": 88, "stops": [[0, "#FFFFD54F"], [1, "#FFFF5500"]] }
+    },
+    {
+      "id": "inner_tongue",
+      "type": "ellipse",
+      "x": 160,
+      "y": 192,
+      "width": 76,
+      "height": 102,
+      "fill": { "type": "linear", "x1": 0, "y1": -51, "x2": 0, "y2": 51, "stops": [[0, "#FFFFF9C4"], [1, "#FFFFC800"]] }
+    },
+    { "id": "ember_1", "type": "ellipse", "x": 122, "y": 130, "width": 12, "height": 12, "fill": "#FFFFD54F" },
+    { "id": "ember_2", "type": "ellipse", "x": 200, "y": 148, "width": 10, "height": 10, "fill": "#FFFF9600" }
+  ],
+  "animations": {
+    "Burn": {
+      "duration": 90,
+      "fps": 60,
+      "loop": "loop",
+      "tracks": [
+        {
+          "target": "outer_flame",
+          "property": "scaleY",
+          "keyframes": [
+            { "frame": 0, "value": 1.0, "ease": "easeInOut" },
+            { "frame": 45, "value": 1.07, "ease": "easeInOut" },
+            { "frame": 90, "value": 1.0, "ease": "linear" }
+          ]
+        },
+        {
+          "target": "ember_1",
+          "property": "y",
+          "keyframes": [
+            { "frame": 0, "value": 142, "ease": "linear" },
+            { "frame": 90, "value": 46, "ease": "linear" }
+          ]
+        },
+        {
+          "target": "ember_1",
+          "property": "opacity",
+          "keyframes": [
+            { "frame": 0, "value": 0, "ease": "linear" },
+            { "frame": 25, "value": 1, "ease": "linear" },
+            { "frame": 90, "value": 0, "ease": "linear" }
+          ]
+        }
+      ]
+    }
+  },
+  "stateMachines": {
+    "FlameSM": {
+      "layers": [
+        { "name": "Burn", "entry": "Burning", "states": { "Burning": { "animation": "Burn" } }, "transitions": [] }
+      ]
+    }
+  }
+}

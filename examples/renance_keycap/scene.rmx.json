@@ -1,0 +1,95 @@
+{
+  "rmx": "1.0",
+  "artboard": { "name": "RenanceKeycap", "width": 320, "height": 320, "defaultStateMachine": "KeycapSM" },
+  "nodes": [
+    {
+      "id": "keycap_root",
+      "type": "group",
+      "x": 160,
+      "y": 164,
+      "children": [
+        { "id": "shadow", "type": "ellipse", "x": 0, "y": 96, "width": 186, "height": 30, "fill": "#40000000" },
+        { "id": "ledge", "type": "rect", "x": 0, "y": 12, "width": 176, "height": 176, "cornerRadius": 44, "fill": "#FF114EA8" },
+        {
+          "id": "key_face",
+          "type": "group",
+          "x": 0,
+          "y": -8,
+          "children": [
+            {
+              "id": "face_base",
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 176,
+              "height": 176,
+              "cornerRadius": 44,
+              "fill": { "type": "linear", "x1": 0, "y1": -88, "x2": 0, "y2": 88, "stops": [[0, "#FF2E86FF"], [1, "#FF1A73E8"]] },
+              "stroke": { "paint": "#44FFFFFF", "width": 5 }
+            },
+            { "id": "gloss", "type": "rect", "x": 0, "y": -66, "width": 112, "height": 14, "cornerRadius": 7, "fill": "#38FFFFFF" },
+            { "id": "r_stem", "type": "rect", "x": -24, "y": 2, "width": 24, "height": 92, "cornerRadius": 12, "fill": "#FFFFFFFF" },
+            { "id": "r_bowl", "type": "rect", "x": 6, "y": -18, "width": 64, "height": 52, "cornerRadius": 24, "stroke": { "paint": "#FFFFFFFF", "width": 20 } },
+            { "id": "r_leg", "type": "rect", "x": 18, "y": 24, "rotation": -0.52, "width": 24, "height": 54, "cornerRadius": 12, "fill": "#FFFFFFFF" }
+          ]
+        }
+      ]
+    }
+  ],
+  "animations": {
+    "IdleFloat": {
+      "duration": 120,
+      "fps": 60,
+      "loop": "loop",
+      "tracks": [
+        {
+          "target": "keycap_root",
+          "property": "y",
+          "keyframes": [
+            { "frame": 0, "value": 164, "ease": "easeInOut" },
+            { "frame": 60, "value": 156, "ease": "easeInOut" },
+            { "frame": 120, "value": 164, "ease": "linear" }
+          ]
+        }
+      ]
+    },
+    "KeyPress": {
+      "duration": 22,
+      "fps": 60,
+      "loop": "oneShot",
+      "tracks": [
+        {
+          "target": "key_face",
+          "property": "y",
+          "keyframes": [
+            { "frame": 0, "value": -8, "ease": "easeOut" },
+            { "frame": 8, "value": 6, "ease": "spring" },
+            { "frame": 22, "value": -8, "ease": "linear" }
+          ]
+        }
+      ]
+    }
+  },
+  "stateMachines": {
+    "KeycapSM": {
+      "inputs": { "onPress": { "type": "trigger" } },
+      "layers": [
+        {
+          "name": "Motion",
+          "entry": "Idle",
+          "states": {
+            "Idle": { "animation": "IdleFloat" },
+            "Pressed": { "animation": "KeyPress" }
+          },
+          "transitions": [
+            { "from": "Idle", "to": "Pressed", "condition": { "input": "onPress" } },
+            { "from": "Pressed", "to": "Idle", "exitTime": 100 }
+          ]
+        }
+      ],
+      "listeners": [
+        { "target": "face_base", "event": "click", "action": "trigger", "input": "onPress" }
+      ]
+    }
+  }
+}
