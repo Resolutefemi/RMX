@@ -3,6 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
+  Check,
+  Code2,
   Download,
   FileJson,
   Hand,
@@ -11,7 +13,9 @@ import {
   Pause,
   Play,
   Plus,
+  Redo2,
   Trash2,
+  Undo2,
   Upload,
 } from 'lucide-react';
 import { RmxPlayer } from '@/components/RmxPlayer';
@@ -56,6 +60,10 @@ function StudioInner() {
   const [rightTab, setRightTab] = useState<'inspector' | 'json'>('inspector');
   const [numInputs, setNumInputs] = useState<Record<string, number>>({ mood: 0.5 });
   const [triggers, setTriggers] = useState<Record<string, number>>({});
+  const [history, setHistory] = useState<RmxScene[]>([]);
+  const [redoStack, setRedoStack] = useState<RmxScene[]>([]);
+  const [selectedAnimOverride, setSelectedAnimOverride] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -76,10 +84,66 @@ function StudioInner() {
   const smInputEntries = Object.entries(sm?.inputs ?? {});
 
   const commitScene = useCallback((next: RmxScene) => {
-    setScene(next);
+    setScene((prev) => {
+      setHistory((h) => [...h.slice(-24), prev]);
+      setRedoStack([]);
+      return next;
+    });
     setJsonText(JSON.stringify(next, null, 2));
     setError('');
   }, []);
+
+  const handleUndo = useCallback(() => {
+    setHistory((h) => {
+      if (!h.length) return h;
+      const prev = h[h.length - 1];
+      setScene((cur) => {
+        setRedoStack((r) => [...r, cur]);
+        return prev;
+      });
+      setJsonText(JSON.stringify(prev, null, 2));
+      return h.slice(0, -1);
+    });
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((r) => {
+      if (!r.length) return r;
+      const next = r[r.length - 1];
+      setScene((cur) => {
+        setHistory((h) => [...h, cur]);
+        return next;
+      });
+      setJsonText(JSON.stringify(next, null, 2));
+      return r.slice(0, -1);
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  const handleCopyEmbed = async () => {
+    const name = (scene.artboard.name ?? 'scene').toLowerCase();
+    const snippet = `// Flutter (pure Dart, zero NDK)\nRmxPlayer.binaryAsset('assets/${name}.rmxb', width: ${scene.artboard.width}, height: ${scene.artboard.height});`;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
 
   const handleLoadPreset = (id: string) => {
     const p = getPreset(id);
@@ -102,8 +166,12 @@ function StudioInner() {
 
   const activeLayer = sm?.layers?.[0];
   const activeState = activeLayer ? activeLayer.states[activeLayer.entry] : undefined;
+  const animKeys = Object.keys(scene.animations);
   const activeAnimName =
-    activeState?.animation ?? activeState?.stops?.[0]?.animation ?? Object.keys(scene.animations)[0];
+    (selectedAnimOverride && scene.animations[selectedAnimOverride] ? selectedAnimOverride : undefined) ??
+    activeState?.animation ??
+    activeState?.stops?.[0]?.animation ??
+    animKeys[0];
   const activeAnim = activeAnimName ? scene.animations[activeAnimName] : undefined;
 
   const handleAddNode = (type: 'rect' | 'ellipse') => {
@@ -249,6 +317,33 @@ function StudioInner() {
               r.readAsText(f);
             }}
           />
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={!history.length}
+            className="inline-flex items-center rounded-[4px] border border-white/10 bg-black p-1.5 text-white/80 hover:border-white/30 disabled:opacity-30"
+            title="Undo (Ctrl+Z)"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={!redoStack.length}
+            className="inline-flex items-center rounded-[4px] border border-white/10 bg-black p-1.5 text-white/80 hover:border-white/30 disabled:opacity-30"
+            title="Redo (Ctrl+Shift+Z)"
+          >
+            <Redo2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyEmbed}
+            className="inline-flex items-center gap-1 rounded-[4px] border border-white/10 bg-black px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:border-white/30"
+            title="Copy Flutter embed snippet"
+          >
+            {copiedCode ? <Check className="h-3.5 w-3.5 text-[#71ff19]" /> : <Code2 className="h-3.5 w-3.5" />}
+            {copiedCode ? 'Copied' : 'Embed'}
+          </button>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -450,8 +545,26 @@ function StudioInner() {
             </div>
 
             {/* Track Lanes with #3084FF keyframe diamonds */}
+            {animKeys.length > 0 && (
+              <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
+                  Animation
+                </span>
+                <select
+                  value={activeAnimName ?? ''}
+                  onChange={(e) => setSelectedAnimOverride(e.target.value)}
+                  className="rounded-[3px] border border-white/10 bg-black px-2 py-0.5 font-mono text-[10px] text-white outline-none"
+                >
+                  {animKeys.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {activeAnim && activeAnim.tracks.length > 0 && (
-              <div className="mt-3 space-y-1.5 border-t border-white/10 pt-2.5">
+              <div className="mt-2 space-y-1.5">
                 {activeAnim.tracks.slice(0, 5).map((tr, idx) => {
                   const dur = Math.max(1, activeAnim.duration || duration);
                   const playheadPct = Math.min(100, Math.max(0, ((scrubValue ?? frame) / dur) * 100));
