@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 /// Drives inputs and one-shot triggers on an [RmxPlayer] widget.
 class RmxController extends ChangeNotifier {
@@ -298,7 +298,7 @@ class _RmxPainter extends CustomPainter {
       if (im != null) {
         final double w = ((n['width'] as num?) ?? im.width).toDouble();
         final double h = ((n['height'] as num?) ?? im.height).toDouble();
-        final Paint p = Paint()..color = Colors.white.withValues(alpha: op);
+        final Paint p = Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: op);
         canvas.drawImageRect(
           im,
           Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
