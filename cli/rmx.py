@@ -85,7 +85,17 @@ def verify_scene(scene: dict[str, Any], base_dir: Path) -> list[str]:
             if entry and entry not in states:
                 errors.append(f"SM '{sm_name}' layer '{layer.get('name')}' entry '{entry}' missing.")
             for sname, st in states.items():
-                if st.get("animation") not in anims:
+                if st.get("type") == "blend1d":
+                    in_key = st.get("input")
+                    if in_key not in inputs:
+                        errors.append(f"SM '{sm_name}' blend1d state '{sname}' references unknown input '{in_key}'.")
+                    stops = st.get("stops") or []
+                    if not stops:
+                        errors.append(f"SM '{sm_name}' blend1d state '{sname}' has no stops.")
+                    for stop in stops:
+                        if stop.get("animation") not in anims:
+                            errors.append(f"SM '{sm_name}' blend1d state '{sname}' references unknown animation '{stop.get('animation')}'.")
+                elif st.get("animation") not in anims:
                     errors.append(f"SM '{sm_name}' state '{sname}' references unknown animation '{st.get('animation')}'.")
             for tr in layer.get("transitions", []):
                 if tr.get("to") not in states:

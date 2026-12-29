@@ -145,9 +145,27 @@ fn verify_scene(scene: &Scene, base_dir: &Path) -> Vec<String> {
                     }
                 }
                 for (sname, st) in states {
-                    let an = st.get("animation").and_then(|v| v.as_str()).unwrap_or("");
-                    if !scene.animations.contains_key(an) {
-                        errors.push(format!("SM '{sm_name}' state '{sname}' references unknown animation '{an}'."));
+                    if st.get("type").and_then(|v| v.as_str()) == Some("blend1d") {
+                        let in_key = st.get("input").and_then(|v| v.as_str()).unwrap_or("");
+                        if !inputs.contains_key(in_key) {
+                            errors.push(format!("SM '{sm_name}' blend1d state '{sname}' references unknown input '{in_key}'."));
+                        }
+                        match st.get("stops").and_then(|v| v.as_array()) {
+                            Some(stops) if !stops.is_empty() => {
+                                for stop in stops {
+                                    let an = stop.get("animation").and_then(|v| v.as_str()).unwrap_or("");
+                                    if !scene.animations.contains_key(an) {
+                                        errors.push(format!("SM '{sm_name}' blend1d state '{sname}' references unknown animation '{an}'."));
+                                    }
+                                }
+                            }
+                            _ => errors.push(format!("SM '{sm_name}' blend1d state '{sname}' has no stops.")),
+                        }
+                    } else {
+                        let an = st.get("animation").and_then(|v| v.as_str()).unwrap_or("");
+                        if !scene.animations.contains_key(an) {
+                            errors.push(format!("SM '{sm_name}' state '{sname}' references unknown animation '{an}'."));
+                        }
                     }
                 }
                 if let Some(trs) = layer.get("transitions").and_then(|v| v.as_array()) {

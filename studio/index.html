@@ -7,51 +7,70 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #0b0f17; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; }
-    header { height: 48px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #0f1623; }
+    header { height: 50px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: #0f1623; gap: 12px; }
     .badge { font-size: 11px; background: #1a73e8; color: #fff; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
-    main { flex: 1; display: grid; grid-template-columns: 240px 1fr 340px; min-height: 0; }
+    main { flex: 1; display: grid; grid-template-columns: 256px 1fr 360px; min-height: 0; }
     aside { border-right: 1px solid #1e293b; padding: 12px; overflow: auto; background: #0f1623; }
     .right { border-right: 0; border-left: 1px solid #1e293b; display: flex; flex-direction: column; }
     .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; background: radial-gradient(circle at center, #151e2e 0%, #0b0f17 70%); }
     canvas { background: #111827; border: 1px solid #263244; border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.45); cursor: crosshair; }
-    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    canvas.dragging { cursor: grabbing; }
+    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
     .btn.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+    .btn.active { background: #059669; border-color: #059669; color: #fff; }
     textarea { flex: 1; width: 100%; background: #090d14; color: #93c5fd; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; resize: none; }
-    .node-item { font-size: 12px; padding: 6px 8px; border-radius: 6px; margin-bottom: 4px; background: #151e2e; display: flex; justify-content: space-between; }
-    .err { color: #f87171; font-size: 12px; margin-top: 6px; }
+    .node-item { font-size: 12px; padding: 6px 8px; border-radius: 6px; margin-bottom: 4px; background: #151e2e; display: flex; justify-content: space-between; cursor: pointer; border: 1px solid transparent; }
+    .node-item.selected { border-color: #1a73e8; background: #172554; }
+    .input-row { margin-bottom: 10px; font-size: 12px; }
+    .input-row input[type=range] { width: 100%; accent-color: #1a73e8; }
+    .err { color: #f87171; font-size: 12px; margin-top: 6px; min-height: 16px; }
+    .sec { font-size: 11px; font-weight: 700; color: #94a3b8; margin: 14px 0 8px; letter-spacing: .04em; }
   </style>
 </head>
 <body>
   <header>
     <div style="display:flex;align-items:center;gap:10px;">
       <strong>RMX Studio</strong>
-      <span class="badge">v0.3 · Watermark-Free</span>
+      <span class="badge">v0.4 · Watermark-Free</span>
     </div>
-    <div style="display:flex;gap:8px;">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <button class="btn" onclick="loadPreset('eyes')">Eye Tracker</button>
       <button class="btn" onclick="loadPreset('keycap')">3D Keycap</button>
       <button class="btn" onclick="loadPreset('flame')">Streak Flame</button>
-      <button class="btn" onclick="loadPreset('eyes')">Eye Tracker</button>
-      <button class="btn primary" onclick="downloadJson()">Export .rmx.json</button>
+      <button class="btn" onclick="loadPreset('mood')">Blend Mood</button>
+      <label class="btn" style="display:inline-flex;align-items:center;">
+        Open JSON
+        <input id="fileInput" type="file" accept=".json,.rmx.json" style="display:none" />
+      </label>
+      <button class="btn" onclick="downloadJson()">Export .rmx.json</button>
+      <button class="btn primary" onclick="exportRmxb()">Export .rmxb</button>
     </div>
   </header>
   <main>
     <aside>
-      <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:8px;">SCENE TREE</div>
+      <div class="sec" style="margin-top:0;">SCENE TREE</div>
       <div id="tree"></div>
-      <div style="font-size:11px;font-weight:700;color:#94a3b8;margin:16px 0 8px;">TRIGGERS</div>
+      <div class="sec">NUMERIC INPUTS (BLEND1D)</div>
+      <div id="numInputs"></div>
+      <div class="sec">TRIGGERS</div>
       <div id="triggers" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
     </aside>
     <section class="stage">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="modeBtn" class="btn" onclick="toggleMode()">Mode: Pointer</button>
+        <button class="btn" onclick="insertKeyframe()">+ Keyframe (x,y)</button>
+        <span id="selReadout" style="font-size:12px;color:#94a3b8;">Selected: none</span>
+      </div>
       <canvas id="cv" width="320" height="320"></canvas>
       <div style="display:flex;align-items:center;gap:10px;width:320px;">
         <button id="playBtn" class="btn primary" onclick="togglePlay()">Pause</button>
         <input id="scrubber" type="range" min="0" max="120" value="0" style="flex:1;accent-color:#1a73e8;" oninput="scrubFrame(Number(this.value))" />
-        <span id="frameReadout" style="font-family:monospace;font-size:12px;width:48px;text-align:right;">f:0</span>
+        <span id="frameReadout" style="font-family:monospace;font-size:12px;width:52px;text-align:right;">f:0</span>
       </div>
-      <div style="font-size:12px;color:#94a3b8;">Move mouse over canvas for pointerFollow · Click shapes for listeners</div>
+      <div style="font-size:12px;color:#94a3b8;">Pointer mode: follow &amp; click · Drag mode: move selected node live</div>
     </section>
     <aside class="right">
-      <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:8px;">LIVE .RMX.JSON (1:1 ROUND-TRIP)</div>
+      <div class="sec" style="margin-top:0;">LIVE .RMX.JSON (1:1 ROUND-TRIP)</div>
       <textarea id="editor" spellcheck="false"></textarea>
       <div id="err" class="err"></div>
     </aside>
@@ -115,10 +134,30 @@
         ],
         animations: { Burn: { duration: 90, fps: 60, loop: "loop", tracks: [{ target: "outer_flame", property: "scaleY", keyframes: [{ frame: 0, value: 1, ease: "easeInOut" }, { frame: 45, value: 1.07, ease: "easeInOut" }, { frame: 90, value: 1 }] }] } },
         stateMachines: { FlameSM: { layers: [{ name: "Burn", entry: "Burning", states: { Burning: { animation: "Burn" } }, transitions: [] }] } }
+      },
+      mood: {
+        rmx: "1.0",
+        artboard: { name: "BlendMood", width: 320, height: 320, defaultStateMachine: "MoodSM" },
+        nodes: [
+          { id: "orb", type: "ellipse", x: 160, y: 160, width: 160, height: 160, fill: "#FF2563EB" },
+          { id: "glow", type: "ellipse", x: 160, y: 160, width: 110, height: 110, fill: "#5593C5FD" }
+        ],
+        animations: {
+          Calm: { duration: 120, fps: 60, loop: "loop", tracks: [{ target: "orb", property: "scaleX", keyframes: [{ frame: 0, value: 0.88, ease: "easeInOut" }, { frame: 60, value: 0.94, ease: "easeInOut" }, { frame: 120, value: 0.88 }] }, { target: "orb", property: "scaleY", keyframes: [{ frame: 0, value: 0.88, ease: "easeInOut" }, { frame: 60, value: 0.94, ease: "easeInOut" }, { frame: 120, value: 0.88 }] }] },
+          Excited: { duration: 60, fps: 60, loop: "loop", tracks: [{ target: "orb", property: "scaleX", keyframes: [{ frame: 0, value: 1.12, ease: "easeInOut" }, { frame: 30, value: 1.24, ease: "easeInOut" }, { frame: 60, value: 1.12 }] }, { target: "orb", property: "scaleY", keyframes: [{ frame: 0, value: 1.18, ease: "easeInOut" }, { frame: 30, value: 1.02, ease: "easeInOut" }, { frame: 60, value: 1.18 }] }, { target: "orb", property: "y", keyframes: [{ frame: 0, value: 160, ease: "easeInOut" }, { frame: 30, value: 134, ease: "easeInOut" }, { frame: 60, value: 160 }] }] }
+        },
+        stateMachines: {
+          MoodSM: {
+            inputs: { mood: { type: "number", default: 0.5 } },
+            layers: [{ name: "MoodBlend", entry: "Blend", states: { Blend: { type: "blend1d", input: "mood", stops: [{ value: 0, animation: "Calm" }, { value: 1, animation: "Excited" }] } }, transitions: [] }]
+          }
+        }
       }
     };
 
     let scene = null, frame = 0, curState = null, ptr = null, playing = true;
+    let selectedId = null, dragMode = false, isDragging = false;
+    const numVals = {};
     const pending = new Set();
     const cv = document.getElementById('cv');
     const ctx = cv.getContext('2d');
@@ -127,8 +166,58 @@
     const scrubber = document.getElementById('scrubber');
     const frameReadout = document.getElementById('frameReadout');
     const playBtn = document.getElementById('playBtn');
+    const modeBtn = document.getElementById('modeBtn');
+    const selReadout = document.getElementById('selReadout');
+
     window.togglePlay = () => { playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; };
     window.scrubFrame = (v) => { playing = false; playBtn.textContent = 'Play'; frame = v; frameReadout.textContent = 'f:' + Math.round(frame); };
+    window.toggleMode = () => {
+      dragMode = !dragMode;
+      modeBtn.textContent = dragMode ? 'Mode: Drag Node' : 'Mode: Pointer';
+      modeBtn.classList.toggle('active', dragMode);
+      cv.classList.toggle('dragging', dragMode);
+    };
+
+    function findNodeById(nodes, id) {
+      for (const n of (nodes || [])) {
+        if (n.id === id) return n;
+        if (n.children) {
+          const hit = findNodeById(n.children, id);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    }
+
+    function selectNode(id) {
+      selectedId = id;
+      selReadout.textContent = 'Selected: ' + (id || 'none');
+      renderTree();
+    }
+    window.selectNode = selectNode;
+
+    window.insertKeyframe = () => {
+      if (!scene || !selectedId) { errEl.textContent = 'Select a node first to insert a keyframe.'; return; }
+      const n = findNodeById(scene.nodes, selectedId);
+      if (!n) return;
+      const sm = scene.stateMachines?.[scene.artboard.defaultStateMachine];
+      const st = sm?.layers?.[0]?.states?.[curState];
+      const animName = st?.animation || st?.stops?.[0]?.animation || Object.keys(scene.animations || {})[0];
+      const anim = scene.animations?.[animName];
+      if (!anim) { errEl.textContent = 'No active animation found.'; return; }
+      anim.tracks = anim.tracks || [];
+      const f = Math.round(frame);
+      for (const prop of ['x', 'y']) {
+        const val = Math.round((n[prop] ?? 0) * 10) / 10;
+        let tr = anim.tracks.find(t => t.target === selectedId && t.property === prop);
+        if (!tr) { tr = { target: selectedId, property: prop, keyframes: [] }; anim.tracks.push(tr); }
+        const existing = tr.keyframes.find(k => k.frame === f);
+        if (existing) existing.value = val;
+        else { tr.keyframes.push({ frame: f, value: val, ease: 'easeInOut' }); tr.keyframes.sort((a, b) => a.frame - b.frame); }
+      }
+      ed.value = JSON.stringify(scene, null, 2);
+      errEl.textContent = '';
+    };
 
     function toCss(hex) {
       const h = hex.replace('#', '');
@@ -137,6 +226,7 @@
     }
 
     function evalTrack(kfs, f) {
+      if (!kfs || !kfs.length) return 0;
       if (kfs.length === 1 || f <= kfs[0].frame) return kfs[0].value;
       if (f >= kfs[kfs.length - 1].frame) return kfs[kfs.length - 1].value;
       for (let i = 0; i < kfs.length - 1; i++) {
@@ -152,15 +242,41 @@
       return kfs[kfs.length - 1].value;
     }
 
+    function evalAnimTracks(anim, f) {
+      const out = {};
+      if (!anim) return out;
+      const fr = anim.duration > 0 ? f % anim.duration : f;
+      (anim.tracks || []).forEach(tr => {
+        out[tr.target] ??= {};
+        out[tr.target][tr.property] = evalTrack(tr.keyframes, fr);
+      });
+      return out;
+    }
+
     function renderTree() {
       const list = [];
-      const walk = (ns, depth) => ns.forEach(n => { list.push({ id: n.id, type: n.type, depth }); if (n.children) walk(n.children, depth + 1); });
+      const walk = (ns, depth) => (ns || []).forEach(n => { list.push({ id: n.id, type: n.type, depth }); if (n.children) walk(n.children, depth + 1); });
       walk(scene.nodes || [], 0);
-      document.getElementById('tree').innerHTML = list.map(n => `<div class="node-item" style="margin-left:${n.depth*10}px"><span>${n.id}</span><span style="color:#64748b">${n.type}</span></div>`).join('');
+      if (!selectedId && list.length) { selectedId = list[0].id; selReadout.textContent = 'Selected: ' + selectedId; }
+      document.getElementById('tree').innerHTML = list.map(n =>
+        `<div class="node-item ${n.id === selectedId ? 'selected' : ''}" style="margin-left:${n.depth*10}px" onclick="selectNode('${n.id}')"><span>${n.id}</span><span style="color:#64748b">${n.type}</span></div>`
+      ).join('');
       const sm = scene.stateMachines?.[scene.artboard.defaultStateMachine];
-      const inputs = Object.entries(sm?.inputs || {}).filter(([,v]) => v.type === 'trigger');
-      document.getElementById('triggers').innerHTML = inputs.map(([k]) => `<button class="btn primary" onclick="pending.add('${k}')">Fire ${k}</button>`).join('') || '<span style="font-size:12px;color:#64748b">No triggers</span>';
+      const entries = Object.entries(sm?.inputs || {});
+      const nums = entries.filter(([,v]) => v.type === 'number');
+      document.getElementById('numInputs').innerHTML = nums.map(([k, v]) => {
+        const cur = numVals[k] ?? v.default ?? 0;
+        return `<div class="input-row"><div style="display:flex;justify-content:space-between;"><span>${k}</span><span id="nv_${k}">${Number(cur).toFixed(2)}</span></div><input type="range" min="0" max="1" step="0.01" value="${cur}" oninput="setNumInput('${k}', Number(this.value))" /></div>`;
+      }).join('') || '<span style="font-size:12px;color:#64748b">No numeric inputs</span>';
+      const trigs = entries.filter(([,v]) => v.type === 'trigger');
+      document.getElementById('triggers').innerHTML = trigs.map(([k]) => `<button class="btn primary" onclick="pending.add('${k}')">Fire ${k}</button>`).join('') || '<span style="font-size:12px;color:#64748b">No triggers</span>';
     }
+
+    window.setNumInput = (k, v) => {
+      numVals[k] = v;
+      const el = document.getElementById('nv_' + k);
+      if (el) el.textContent = v.toFixed(2);
+    };
 
     function applyJson(txt) {
       try {
@@ -175,17 +291,71 @@
       } catch (e) { errEl.textContent = e.message; }
     }
 
-    window.loadPreset = (k) => { const txt = JSON.stringify(PRESETS[k], null, 2); ed.value = txt; applyJson(txt); };
+    window.loadPreset = (k) => { selectedId = null; const txt = JSON.stringify(PRESETS[k], null, 2); ed.value = txt; applyJson(txt); };
     window.downloadJson = () => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([ed.value], { type: 'application/json' }));
       a.download = 'scene.rmx.json';
       a.click();
     };
+    window.exportRmxb = async () => {
+      try {
+        const raw = new TextEncoder().encode(JSON.stringify(JSON.parse(ed.value)));
+        if (typeof CompressionStream === 'undefined') { errEl.textContent = 'Browser lacks CompressionStream; use rmx build.'; return; }
+        const cs = new CompressionStream('deflate');
+        const writer = cs.writable.getWriter();
+        writer.write(raw);
+        writer.close();
+        const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+        const out = new Uint8Array(4 + 2 + 4 + compressed.length + 2);
+        out.set([82, 77, 88, 66, 1, 0], 0);
+        const dv = new DataView(out.buffer);
+        dv.setUint32(6, compressed.length, true);
+        out.set(compressed, 10);
+        dv.setUint16(10 + compressed.length, 0, true);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' }));
+        a.download = (scene?.artboard?.name || 'scene').toLowerCase() + '.rmxb';
+        a.click();
+      } catch (e) { errEl.textContent = 'Export failed: ' + e.message; }
+    };
+
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { ed.value = String(r.result); applyJson(ed.value); };
+      r.readAsText(f);
+    });
+
     ed.addEventListener('input', () => applyJson(ed.value));
-    cv.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); ptr = { x: ((e.clientX - r.left)/r.width)*cv.width, y: ((e.clientY - r.top)/r.height)*cv.height }; });
-    cv.addEventListener('pointerleave', () => ptr = null);
-    cv.addEventListener('click', () => { const sm = scene?.stateMachines?.[scene.artboard.defaultStateMachine]; (sm?.listeners || []).forEach(l => pending.add(l.input)); });
+    const canvasCoords = (e) => {
+      const r = cv.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / r.width) * cv.width, y: ((e.clientY - r.top) / r.height) * cv.height };
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      if (!dragMode || !scene || !selectedId) return;
+      isDragging = true;
+      const p = canvasCoords(e);
+      const n = findNodeById(scene.nodes, selectedId);
+      if (n) { n.x = Math.round(p.x); n.y = Math.round(p.y); ed.value = JSON.stringify(scene, null, 2); }
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const p = canvasCoords(e);
+      if (dragMode && isDragging && scene && selectedId) {
+        const n = findNodeById(scene.nodes, selectedId);
+        if (n) { n.x = Math.round(p.x); n.y = Math.round(p.y); ed.value = JSON.stringify(scene, null, 2); }
+        return;
+      }
+      ptr = p;
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    cv.addEventListener('pointerleave', () => { ptr = null; });
+    cv.addEventListener('click', () => {
+      if (dragMode) return;
+      const sm = scene?.stateMachines?.[scene.artboard.defaultStateMachine];
+      (sm?.listeners || []).forEach(l => pending.add(l.input));
+    });
 
     function draw(n, ov) {
       const o = ov[n.id] || {};
@@ -204,6 +374,13 @@
         if (n.fill) { ctx.fillStyle = toCss(n.fill); ctx.fill(); }
         if (n.stroke) { ctx.strokeStyle = toCss(n.stroke.paint); ctx.lineWidth = n.stroke.width || 2; ctx.stroke(); }
       }
+      if (dragMode && n.id === selectedId) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        const w = n.width || 40, h = n.height || 40;
+        ctx.strokeRect(-w/2 - 4, -h/2 - 4, w + 8, h + 8);
+      }
       ctx.restore();
     }
 
@@ -212,7 +389,8 @@
         const ov = {};
         const sm = scene.stateMachines?.[scene.artboard.defaultStateMachine];
         const layer = sm?.layers?.[0];
-        const animName = layer?.states?.[curState]?.animation;
+        const st = layer?.states?.[curState];
+        const animName = st?.animation || st?.stops?.[0]?.animation;
         const anim = animName ? scene.animations[animName] : null;
         if (anim) {
           scrubber.max = Math.max(1, anim.duration || 60);
@@ -232,11 +410,33 @@
               }
             }
           }
-          const active = scene.animations[layer.states[curState]?.animation];
-          if (active) active.tracks.forEach(tr => { ov[tr.target] ??= {}; ov[tr.target][tr.property] = evalTrack(tr.keyframes, frame); });
+          const curSt = layer.states[curState];
+          if (curSt?.type === 'blend1d' && curSt.stops?.length) {
+            const sorted = [...curSt.stops].sort((a, b) => a.value - b.value);
+            const raw = numVals[curSt.input] ?? sm?.inputs?.[curSt.input]?.default ?? 0;
+            let s0 = sorted[0], s1 = sorted[sorted.length - 1];
+            for (let i = 0; i < sorted.length - 1; i++) {
+              if (raw >= sorted[i].value && raw <= sorted[i + 1].value) { s0 = sorted[i]; s1 = sorted[i + 1]; break; }
+            }
+            const span = s1.value - s0.value;
+            const alpha = span <= 0 ? 0 : Math.max(0, Math.min(1, (raw - s0.value) / span));
+            const m0 = evalAnimTracks(scene.animations[s0.animation], frame);
+            const m1 = evalAnimTracks(scene.animations[s1.animation], frame);
+            for (const tgt of new Set([...Object.keys(m0), ...Object.keys(m1)])) {
+              ov[tgt] ??= {};
+              const p0 = m0[tgt] || {}, p1 = m1[tgt] || {};
+              for (const prop of new Set([...Object.keys(p0), ...Object.keys(p1)])) {
+                const a = p0[prop] ?? p1[prop] ?? 0, b = p1[prop] ?? p0[prop] ?? 0;
+                ov[tgt][prop] = a + (b - a) * alpha;
+              }
+            }
+          } else {
+            const active = scene.animations[curSt?.animation];
+            if (active) active.tracks.forEach(tr => { ov[tr.target] ??= {}; ov[tr.target][tr.property] = evalTrack(tr.keyframes, frame); });
+          }
         }
         pending.clear();
-        if (ptr && scene.constraints) {
+        if (ptr && !dragMode && scene.constraints) {
           for (const c of scene.constraints) {
             if (c.type === 'pointerFollow') {
               const dx = ptr.x - c.anchorX, dy = ptr.y - c.anchorY, dist = Math.hypot(dx, dy);
@@ -251,7 +451,7 @@
       requestAnimationFrame(loop);
     }
 
-    loadPreset('eyes');
+    loadPreset('mood');
     loop();
   </script>
 </body>

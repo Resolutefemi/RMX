@@ -25,7 +25,7 @@ jobs:
       - name: Verify, build .rmxb, and generate Dart/TS bindings
         run: |
           RMX=./cli/rust/target/release/rmx
-          for ex in renance_keycap streak_flame renance_raccoon eye_tracker; do
+          for ex in renance_keycap streak_flame renance_raccoon eye_tracker blend_mood; do
             $RMX verify examples/$ex
             $RMX inspect examples/$ex
             $RMX build examples/$ex --out build/$ex.rmxb

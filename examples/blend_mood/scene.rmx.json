@@ -1,0 +1,124 @@
+{
+  "rmx": "1.0",
+  "artboard": {
+    "name": "BlendMood",
+    "width": 320,
+    "height": 320,
+    "defaultStateMachine": "MoodSM"
+  },
+  "nodes": [
+    {
+      "id": "orb",
+      "type": "ellipse",
+      "x": 160,
+      "y": 160,
+      "width": 160,
+      "height": 160,
+      "fill": "#FF2563EB"
+    },
+    {
+      "id": "glow",
+      "type": "ellipse",
+      "x": 160,
+      "y": 160,
+      "width": 110,
+      "height": 110,
+      "fill": "#5593C5FD"
+    },
+    {
+      "id": "badge",
+      "type": "rect",
+      "x": 160,
+      "y": 248,
+      "width": 120,
+      "height": 32,
+      "cornerRadius": 16,
+      "fill": "#FF0F172A"
+    }
+  ],
+  "animations": {
+    "Calm": {
+      "duration": 120,
+      "fps": 60,
+      "loop": "loop",
+      "tracks": [
+        {
+          "target": "orb",
+          "property": "scaleX",
+          "keyframes": [
+            { "frame": 0, "value": 0.88, "ease": "easeInOut" },
+            { "frame": 60, "value": 0.94, "ease": "easeInOut" },
+            { "frame": 120, "value": 0.88 }
+          ]
+        },
+        {
+          "target": "orb",
+          "property": "scaleY",
+          "keyframes": [
+            { "frame": 0, "value": 0.88, "ease": "easeInOut" },
+            { "frame": 60, "value": 0.94, "ease": "easeInOut" },
+            { "frame": 120, "value": 0.88 }
+          ]
+        }
+      ]
+    },
+    "Excited": {
+      "duration": 60,
+      "fps": 60,
+      "loop": "loop",
+      "tracks": [
+        {
+          "target": "orb",
+          "property": "scaleX",
+          "keyframes": [
+            { "frame": 0, "value": 1.12, "ease": "easeInOut" },
+            { "frame": 30, "value": 1.24, "ease": "easeInOut" },
+            { "frame": 60, "value": 1.12 }
+          ]
+        },
+        {
+          "target": "orb",
+          "property": "scaleY",
+          "keyframes": [
+            { "frame": 0, "value": 1.18, "ease": "easeInOut" },
+            { "frame": 30, "value": 1.02, "ease": "easeInOut" },
+            { "frame": 60, "value": 1.18 }
+          ]
+        },
+        {
+          "target": "orb",
+          "property": "y",
+          "keyframes": [
+            { "frame": 0, "value": 160, "ease": "easeInOut" },
+            { "frame": 30, "value": 134, "ease": "easeInOut" },
+            { "frame": 60, "value": 160 }
+          ]
+        }
+      ]
+    }
+  },
+  "stateMachines": {
+    "MoodSM": {
+      "inputs": {
+        "mood": { "type": "number", "default": 0.5 }
+      },
+      "layers": [
+        {
+          "name": "MoodBlend",
+          "entry": "Blend",
+          "states": {
+            "Blend": {
+              "type": "blend1d",
+              "input": "mood",
+              "stops": [
+                { "value": 0, "animation": "Calm" },
+                { "value": 1, "animation": "Excited" }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  }
+}
