@@ -23,7 +23,7 @@ export interface RmxAnimation {
 
 export interface RmxNode {
   id: string;
-  type: 'group' | 'rect' | 'ellipse' | 'path' | 'image';
+  type: 'group' | 'rect' | 'ellipse' | 'path' | 'image' | 'text' | 'emitter';
   x?: number;
   y?: number;
   rotation?: number;
@@ -34,6 +34,19 @@ export interface RmxNode {
   height?: number;
   cornerRadius?: number;
   d?: string;
+  trimStart?: number;
+  trimEnd?: number;
+  text?: string;
+  fontSize?: number;
+  fontWeight?: string | number;
+  fontFamily?: string;
+  align?: CanvasTextAlign;
+  rate?: number;
+  speed?: number;
+  spread?: number;
+  gravity?: number;
+  life?: number;
+  colors?: string[];
   fill?: string | { type: 'linear' | 'radial'; x1?: number; y1?: number; x2?: number; y2?: number; r?: number; stops: [number, string][] };
   stroke?: { paint: string; width?: number; cap?: CanvasLineCap };
   asset?: string;
@@ -113,6 +126,7 @@ export interface RmxPlayerProps {
   assetOverrides?: Record<string, string>;
   inputs?: Record<string, number | boolean>;
   triggers?: Record<string, number>;
+  data?: Record<string, string | number>;
   width?: number;
   height?: number;
   className?: string;
@@ -162,6 +176,7 @@ export function RmxPlayer({
   assetOverrides,
   inputs = {},
   triggers = {},
+  data = {},
   width,
   height,
   className = '',
@@ -169,11 +184,13 @@ export function RmxPlayer({
 }: RmxPlayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const inputsRef = useRef(inputs);
+  const dataRef = useRef(data);
   const pendingTriggersRef = useRef<Set<string>>(new Set());
   const prevTriggersRef = useRef<Record<string, number>>({});
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
 
   inputsRef.current = inputs;
+  dataRef.current = data;
 
   useEffect(() => {
     for (const [k, count] of Object.entries(triggers)) {
@@ -207,10 +224,15 @@ export function RmxPlayer({
     }));
 
     const boundsMap = new Map<string, { x: number; y: number; w: number; h: number }>();
+    const particles = new Map<string, Array<{ x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }>>();
+    const spawnAcc = new Map<string, number>();
     let lastTs = performance.now();
     let raf = 0;
 
-    const drawNode = (node: RmxNode, overrides: Record<string, Record<string, number>>) => {
+    const resolveText = (tpl: string) =>
+      tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => String(dataRef.current[k] ?? ''));
+
+    const drawNode = (node: RmxNode, overrides: Record<string, Record<string, number>>, dt: number) => {
       const ov = overrides[node.id] ?? {};
       const x = ov.x ?? node.x ?? 0;
       const y = ov.y ?? node.y ?? 0;
@@ -234,7 +256,56 @@ export function RmxPlayer({
       }
 
       if (node.type === 'group') {
-        for (const ch of node.children ?? []) drawNode(ch, overrides);
+        for (const ch of node.children ?? []) drawNode(ch, overrides, dt);
+      } else if (node.type === 'text') {
+        const txt = resolveText(node.text ?? '');
+        ctx.font = `${node.fontWeight ?? 700} ${node.fontSize ?? 20}px ${node.fontFamily ?? 'system-ui, sans-serif'}`;
+        ctx.textAlign = node.align ?? 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = typeof node.fill === 'string' ? toCssColor(node.fill) : '#ffffff';
+        ctx.fillText(txt, 0, 0);
+      } else if (node.type === 'emitter') {
+        const list = particles.get(node.id) ?? [];
+        const rate = node.rate ?? 8;
+        const acc = (spawnAcc.get(node.id) ?? 0) + dt * rate;
+        const count = Math.floor(acc);
+        spawnAcc.set(node.id, acc - count);
+        const palette = node.colors?.length ? node.colors : ['#FFFFD54F', '#FFFF9600'];
+        const spread = node.spread ?? 1.2;
+        const spd = node.speed ?? 65;
+        const life = node.life ?? 1.4;
+        for (let i = 0; i < count; i++) {
+          const ang = -Math.PI / 2 + (Math.random() - 0.5) * spread;
+          list.push({
+            x: (Math.random() - 0.5) * 16,
+            y: 0,
+            vx: Math.cos(ang) * spd * (0.7 + Math.random() * 0.6),
+            vy: Math.sin(ang) * spd * (0.7 + Math.random() * 0.6),
+            age: 0,
+            life: life * (0.75 + Math.random() * 0.5),
+            size: 3 + Math.random() * 4,
+            color: palette[Math.floor(Math.random() * palette.length)],
+          });
+        }
+        const grav = node.gravity ?? -15;
+        const alive = [];
+        for (const p of list) {
+          p.age += dt;
+          if (p.age >= p.life) continue;
+          p.vy += grav * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          const alpha = Math.max(0, 1 - p.age / p.life);
+          ctx.save();
+          ctx.globalAlpha *= alpha;
+          ctx.fillStyle = toCssColor(p.color);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1 - 0.4 * (p.age / p.life)), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          alive.push(p);
+        }
+        particles.set(node.id, alive);
       } else if (node.type === 'path' && node.d) {
         const p2d = new Path2D(node.d);
         if (node.fill) {
@@ -376,7 +447,7 @@ export function RmxPlayer({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, aw, ah);
       boundsMap.clear();
-      for (const n of scene.nodes) drawNode(n, overrides);
+      for (const n of scene.nodes) drawNode(n, overrides, dt);
 
       raf = window.requestAnimationFrame(tick);
     };

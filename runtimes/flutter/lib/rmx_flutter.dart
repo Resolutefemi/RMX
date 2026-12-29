@@ -3,6 +3,7 @@ library rmx_flutter;
 import 'dart:convert';
 import 'dart:io' show zlib;
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
@@ -42,6 +43,7 @@ class RmxPlayer extends StatefulWidget {
     this.assetPath, {
     super.key,
     this.controller,
+    this.data = const <String, Object>{},
     this.width,
     this.height,
     this.onTap,
@@ -51,6 +53,7 @@ class RmxPlayer extends StatefulWidget {
     this.assetPath, {
     super.key,
     this.controller,
+    this.data = const <String, Object>{},
     this.width,
     this.height,
     this.onTap,
@@ -59,6 +62,7 @@ class RmxPlayer extends StatefulWidget {
   final String assetPath;
   final bool isBinary;
   final RmxController? controller;
+  final Map<String, Object> data;
   final double? width;
   final double? height;
   final VoidCallback? onTap;
@@ -71,6 +75,9 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
   Map<String, dynamic>? _scene;
   final Map<String, ui.Image> _images = <String, ui.Image>{};
   final List<_LayerState> _layers = <_LayerState>[];
+  final Map<String, List<_RmxParticle>> _particles = <String, List<_RmxParticle>>{};
+  final Map<String, double> _spawnAcc = <String, double>{};
+  final math.Random _rng = math.Random();
   late final Ticker _ticker;
   Duration _lastElapsed = Duration.zero;
   Offset? _pointer;
@@ -208,8 +215,55 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
           break;
         }
       }
+      for (final dynamic rawNode in (_scene!['nodes'] as List<dynamic>?) ?? <dynamic>[]) {
+        _stepEmitters(rawNode as Map<String, dynamic>, dt);
+      }
     }
     if (mounted) setState(() {});
+  }
+
+  void _stepEmitters(Map<String, dynamic> n, double dt) {
+    final String type = n['type'].toString();
+    if (type == 'group') {
+      for (final dynamic ch in (n['children'] as List<dynamic>?) ?? <dynamic>[]) {
+        _stepEmitters(ch as Map<String, dynamic>, dt);
+      }
+      return;
+    }
+    if (type != 'emitter') return;
+    final String id = n['id'].toString();
+    final List<_RmxParticle> list = _particles.putIfAbsent(id, () => <_RmxParticle>[]);
+    final double rate = ((n['rate'] as num?) ?? 8).toDouble();
+    final double acc = (_spawnAcc[id] ?? 0) + dt * rate;
+    final int count = acc.floor();
+    _spawnAcc[id] = acc - count;
+    final double spread = ((n['spread'] as num?) ?? 1.2).toDouble();
+    final double spd = ((n['speed'] as num?) ?? 65).toDouble();
+    final double life = ((n['life'] as num?) ?? 1.4).toDouble();
+    final List<String> palette = ((n['colors'] as List<dynamic>?) ?? <dynamic>['#FFFFD54F', '#FFFF9600'])
+        .map((dynamic c) => c.toString())
+        .toList();
+    for (int i = 0; i < count; i++) {
+      final double ang = -math.pi / 2 + (_rng.nextDouble() - 0.5) * spread;
+      final double m = 0.7 + _rng.nextDouble() * 0.6;
+      list.add(_RmxParticle(
+        x: (_rng.nextDouble() - 0.5) * 16,
+        y: 0,
+        vx: math.cos(ang) * spd * m,
+        vy: math.sin(ang) * spd * m,
+        life: life * (0.75 + _rng.nextDouble() * 0.5),
+        size: 3 + _rng.nextDouble() * 4,
+        color: _RmxPainter._parseHex(palette[_rng.nextInt(palette.length)]),
+      ));
+    }
+    final double grav = ((n['gravity'] as num?) ?? -15).toDouble();
+    for (final _RmxParticle p in list) {
+      p.age += dt;
+      p.vy += grav * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    list.removeWhere((_RmxParticle p) => p.age >= p.life);
   }
 
   @override
@@ -247,7 +301,14 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
         width: w,
         height: h,
         child: CustomPaint(
-          painter: _RmxPainter(scene: _scene!, images: _images, layers: _layers, pointer: _pointer),
+          painter: _RmxPainter(
+            scene: _scene!,
+            images: _images,
+            layers: _layers,
+            particles: _particles,
+            data: widget.data,
+            pointer: _pointer,
+          ),
         ),
       ),
     );
@@ -261,11 +322,40 @@ class _LayerState {
   double frame = 0;
 }
 
+class _RmxParticle {
+  _RmxParticle({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.life,
+    required this.size,
+    required this.color,
+  });
+  double x;
+  double y;
+  double vx;
+  double vy;
+  double age = 0;
+  final double life;
+  final double size;
+  final Color color;
+}
+
 class _RmxPainter extends CustomPainter {
-  _RmxPainter({required this.scene, required this.images, required this.layers, this.pointer});
+  _RmxPainter({
+    required this.scene,
+    required this.images,
+    required this.layers,
+    required this.particles,
+    required this.data,
+    this.pointer,
+  });
   final Map<String, dynamic> scene;
   final Map<String, ui.Image> images;
   final List<_LayerState> layers;
+  final Map<String, List<_RmxParticle>> particles;
+  final Map<String, Object> data;
   final Offset? pointer;
 
   @override
@@ -345,10 +435,55 @@ class _RmxPainter extends CustomPainter {
       for (final dynamic ch in (n['children'] as List<dynamic>?) ?? <dynamic>[]) {
         _drawNode(canvas, ch as Map<String, dynamic>, ov, op);
       }
+    } else if (type == 'text') {
+      final String rawTxt = (n['text'] ?? '').toString();
+      final String resolved = rawTxt.replaceAllMapped(
+        RegExp(r'\{\{(\w+)\}\}'),
+        (Match m) => (data[m.group(1)!] ?? '').toString(),
+      );
+      final double fs = ((n['fontSize'] as num?) ?? 20).toDouble();
+      final Color col = n['fill'] is String ? _parseHex(n['fill'].toString()) : const Color(0xFFFFFFFF);
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: resolved,
+          style: TextStyle(
+            fontSize: fs,
+            fontWeight: FontWeight.w800,
+            color: col.withValues(alpha: col.a * op),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout();
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    } else if (type == 'emitter') {
+      final List<_RmxParticle> list = particles[n['id'].toString()] ?? const <_RmxParticle>[];
+      for (final _RmxParticle pt in list) {
+        final double t = (pt.age / pt.life).clamp(0.0, 1.0);
+        final Paint p = Paint()..color = pt.color.withValues(alpha: pt.color.a * (1.0 - t) * op);
+        canvas.drawCircle(Offset(pt.x, pt.y), pt.size * (1.0 - 0.4 * t), p);
+      }
     } else if (type == 'path' && n['d'] != null) {
       final ui.Path p = _parseSvgPath(n['d'].toString());
       final Paint? fillPaint = _buildFillPaint(n['fill'], Rect.fromLTWH(-120, -120, 240, 240), op);
       if (fillPaint != null) canvas.drawPath(p, fillPaint);
+      if (n['stroke'] is Map<String, dynamic>) {
+        final Map<String, dynamic> st = n['stroke'] as Map<String, dynamic>;
+        final double ts = (o?['trimStart'] ?? ((n['trimStart'] as num?) ?? 0).toDouble()).clamp(0.0, 1.0);
+        final double te = (o?['trimEnd'] ?? ((n['trimEnd'] as num?) ?? 1).toDouble()).clamp(0.0, 1.0);
+        final Paint sp = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = ((st['width'] as num?) ?? 2).toDouble()
+          ..color = _parseHex((st['paint'] ?? '#FFFFFFFF').toString()).withValues(alpha: op);
+        if (ts > 0.0 || te < 1.0) {
+          for (final ui.PathMetric pm in p.computeMetrics()) {
+            canvas.drawPath(pm.extractPath(pm.length * ts, pm.length * te), sp);
+          }
+        } else {
+          canvas.drawPath(p, sp);
+        }
+      }
     } else if (type == 'rect' || type == 'ellipse') {
       final double w = ((n['width'] as num?) ?? 0).toDouble();
       final double h = ((n['height'] as num?) ?? 0).toDouble();
