@@ -21,6 +21,8 @@ struct Scene {
     #[serde(default)]
     nodes: Vec<Value>,
     #[serde(default)]
+    constraints: Vec<Value>,
+    #[serde(default)]
     animations: BTreeMap<String, Value>,
     #[serde(rename = "stateMachines", default)]
     state_machines: BTreeMap<String, Value>,
@@ -97,6 +99,13 @@ fn verify_scene(scene: &Scene, base_dir: &Path) -> Vec<String> {
     }
     let mut node_ids = HashSet::new();
     collect_nodes(&scene.nodes, &mut node_ids, &scene.assets, &mut errors);
+
+    for c in &scene.constraints {
+        let tgt = c.get("target").and_then(|v| v.as_str()).unwrap_or("");
+        if !node_ids.contains(tgt) {
+            errors.push(format!("Constraint targets unknown node '{tgt}'."));
+        }
+    }
 
     for (aname, anim) in &scene.animations {
         if let Some(tracks) = anim.get("tracks").and_then(|v| v.as_array()) {
@@ -394,6 +403,111 @@ fn cmd_svg2rmx(svg_path: &Path, out_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_png2rig(img_path: &Path, out_dir: &Path) -> Result<(), String> {
+    if !img_path.exists() {
+        return Err(format!("Image not found: {}", img_path.display()));
+    }
+    let file_name = img_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("Invalid image filename")?;
+    let stem = img_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("mascot");
+    let assets_dir = out_dir.join("assets");
+    fs::create_dir_all(&assets_dir).map_err(|e| e.to_string())?;
+    fs::copy(img_path, assets_dir.join(file_name)).map_err(|e| e.to_string())?;
+
+    let scene = json!({
+        "rmx": "1.0",
+        "artboard": {
+            "name": to_pascal(stem),
+            "width": 420,
+            "height": 420,
+            "defaultStateMachine": "MascotSM"
+        },
+        "assets": {
+            "character": { "type": "image", "file": format!("assets/{file_name}") }
+        },
+        "nodes": [
+            { "id": "shadow", "type": "ellipse", "x": 210, "y": 382, "width": 190, "height": 28, "fill": "#2E0F172A" },
+            {
+                "id": "rig_root",
+                "type": "group",
+                "x": 210,
+                "y": 374,
+                "children": [
+                    { "id": "character_sprite", "type": "image", "asset": "character", "x": 0, "y": -176, "width": 352, "height": 352 }
+                ]
+            },
+            { "id": "hitbox", "type": "rect", "x": 210, "y": 210, "width": 340, "height": 360, "fill": "#00000000" }
+        ],
+        "animations": {
+            "IdleBreathe": {
+                "duration": 168,
+                "fps": 60,
+                "loop": "loop",
+                "tracks": [
+                    {
+                        "target": "rig_root",
+                        "property": "scaleY",
+                        "keyframes": [
+                            { "frame": 0, "value": 1.0, "ease": "easeInOut" },
+                            { "frame": 84, "value": 1.03, "ease": "easeInOut" },
+                            { "frame": 168, "value": 1.0, "ease": "linear" }
+                        ]
+                    }
+                ]
+            },
+            "TapHop": {
+                "duration": 32,
+                "fps": 60,
+                "loop": "oneShot",
+                "tracks": [
+                    {
+                        "target": "rig_root",
+                        "property": "y",
+                        "keyframes": [
+                            { "frame": 0, "value": 374, "ease": "easeOut" },
+                            { "frame": 6, "value": 378, "ease": "easeOut" },
+                            { "frame": 16, "value": 334, "ease": "spring" },
+                            { "frame": 32, "value": 374, "ease": "linear" }
+                        ]
+                    }
+                ]
+            }
+        },
+        "stateMachines": {
+            "MascotSM": {
+                "inputs": { "onTap": { "type": "trigger" } },
+                "layers": [
+                    {
+                        "name": "Motion",
+                        "entry": "Idle",
+                        "states": {
+                            "Idle": { "animation": "IdleBreathe" },
+                            "Hop": { "animation": "TapHop" }
+                        },
+                        "transitions": [
+                            { "from": "Idle", "to": "Hop", "condition": { "input": "onTap" } },
+                            { "from": "Hop", "to": "Idle", "exitTime": 100 }
+                        ]
+                    }
+                ],
+                "listeners": [
+                    { "target": "hitbox", "event": "click", "action": "trigger", "input": "onTap" }
+                ]
+            }
+        }
+    });
+
+    let out_scene = out_dir.join("scene.rmx.json");
+    fs::write(&out_scene, serde_json::to_string_pretty(&scene).unwrap()).map_err(|e| e.to_string())?;
+    println!("Auto-rigged {} -> {}", img_path.display(), out_scene.display());
+    Ok(())
+}
+
 fn flag_val<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
     args.windows(2).find(|w| w[0] == key).map(|w| w[1].as_str())
 }
@@ -433,6 +547,10 @@ fn main() -> ExitCode {
         "svg2rmx" => {
             let out = PathBuf::from(flag_val(&args, "--out").unwrap_or("scene.rmx.json"));
             cmd_svg2rmx(&target, &out)
+        }
+        "png2rig" => {
+            let out = PathBuf::from(flag_val(&args, "--out").unwrap_or("rigged_mascot"));
+            cmd_png2rig(&target, &out)
         }
         _ => Err(format!("Unknown command '{cmd}'")),
     };

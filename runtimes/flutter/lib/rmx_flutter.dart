@@ -1,6 +1,7 @@
 library rmx_flutter;
 
 import 'dart:convert';
+import 'dart:io' show zlib;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -35,7 +36,7 @@ class RmxController extends ChangeNotifier {
   bool consumeTrigger(String name) => _pendingTriggers.remove(name);
 }
 
-/// Pure-Dart, zero-NDK player for `.rmx.json` scenes.
+/// Pure-Dart, zero-NDK player for `.rmx.json` and compiled `.rmxb` scenes.
 class RmxPlayer extends StatefulWidget {
   const RmxPlayer.asset(
     this.assetPath, {
@@ -44,9 +45,19 @@ class RmxPlayer extends StatefulWidget {
     this.width,
     this.height,
     this.onTap,
-  });
+  }) : isBinary = false;
+
+  const RmxPlayer.binaryAsset(
+    this.assetPath, {
+    super.key,
+    this.controller,
+    this.width,
+    this.height,
+    this.onTap,
+  }) : isBinary = true;
 
   final String assetPath;
+  final bool isBinary;
   final RmxController? controller;
   final double? width;
   final double? height;
@@ -62,6 +73,7 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
   final List<_LayerState> _layers = <_LayerState>[];
   late final Ticker _ticker;
   Duration _lastElapsed = Duration.zero;
+  Offset? _pointer;
 
   @override
   void initState() {
@@ -71,22 +83,47 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
   }
 
   Future<void> _load() async {
-    final String raw = await rootBundle.loadString(widget.assetPath);
-    final Map<String, dynamic> scene = jsonDecode(raw) as Map<String, dynamic>;
-    final String baseDir = widget.assetPath.contains('/')
-        ? widget.assetPath.substring(0, widget.assetPath.lastIndexOf('/'))
-        : '';
-
-    final Map<String, dynamic> assets =
-        (scene['assets'] as Map<String, dynamic>?) ?? <String, dynamic>{};
-    for (final MapEntry<String, dynamic> e in assets.entries) {
-      final String file = (e.value as Map<String, dynamic>)['file'].toString();
-      final String fullPath = baseDir.isEmpty ? file : '$baseDir/$file';
-      final ByteData data = await rootBundle.load(fullPath);
-      final ui.Codec codec =
-          await ui.instantiateImageCodec(data.buffer.asUint8List());
-      final ui.FrameInfo fi = await codec.getNextFrame();
-      _images[e.key] = fi.image;
+    late final Map<String, dynamic> scene;
+    if (widget.isBinary) {
+      final ByteData rawBin = await rootBundle.load(widget.assetPath);
+      final Uint8List bytes = rawBin.buffer.asUint8List();
+      final ByteData view = ByteData.sublistView(bytes);
+      final int manifestLen = view.getUint32(6, Endian.little);
+      final List<int> decodedJson = zlib.decode(bytes.sublist(10, 10 + manifestLen));
+      scene = jsonDecode(utf8.decode(decodedJson)) as Map<String, dynamic>;
+      int offset = 10 + manifestLen;
+      final int assetCount = view.getUint16(offset, Endian.little);
+      offset += 2;
+      for (int i = 0; i < assetCount; i++) {
+        final int nameLen = view.getUint16(offset, Endian.little);
+        offset += 2;
+        final String name = utf8.decode(bytes.sublist(offset, offset + nameLen));
+        offset += nameLen;
+        final int dataLen = view.getUint32(offset, Endian.little);
+        offset += 4;
+        final Uint8List imgBytes = bytes.sublist(offset, offset + dataLen);
+        offset += dataLen;
+        final ui.Codec codec = await ui.instantiateImageCodec(imgBytes);
+        final ui.FrameInfo fi = await codec.getNextFrame();
+        _images[name] = fi.image;
+      }
+    } else {
+      final String raw = await rootBundle.loadString(widget.assetPath);
+      scene = jsonDecode(raw) as Map<String, dynamic>;
+      final String baseDir = widget.assetPath.contains('/')
+          ? widget.assetPath.substring(0, widget.assetPath.lastIndexOf('/'))
+          : '';
+      final Map<String, dynamic> assets =
+          (scene['assets'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+      for (final MapEntry<String, dynamic> e in assets.entries) {
+        final String file = (e.value as Map<String, dynamic>)['file'].toString();
+        final String fullPath = baseDir.isEmpty ? file : '$baseDir/$file';
+        final ByteData data = await rootBundle.load(fullPath);
+        final ui.Codec codec =
+            await ui.instantiateImageCodec(data.buffer.asUint8List());
+        final ui.FrameInfo fi = await codec.getNextFrame();
+        _images[e.key] = fi.image;
+      }
     }
 
     final Map<String, dynamic> art = scene['artboard'] as Map<String, dynamic>;
@@ -189,17 +226,28 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
     final Map<String, dynamic> art = _scene!['artboard'] as Map<String, dynamic>;
     final double aw = (art['width'] as num).toDouble();
     final double ah = (art['height'] as num).toDouble();
+    final double w = widget.width ?? aw;
+    final double h = widget.height ?? ah;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
+      onPanUpdate: (DragUpdateDetails d) {
+        setState(() {
+          _pointer = Offset(
+            (d.localPosition.dx / w) * aw,
+            (d.localPosition.dy / h) * ah,
+          );
+        });
+      },
+      onPanEnd: (_) => setState(() => _pointer = null),
       onTap: () {
         widget.controller?.fire('onTap');
         widget.onTap?.call();
       },
       child: SizedBox(
-        width: widget.width ?? aw,
-        height: widget.height ?? ah,
+        width: w,
+        height: h,
         child: CustomPaint(
-          painter: _RmxPainter(scene: _scene!, images: _images, layers: _layers),
+          painter: _RmxPainter(scene: _scene!, images: _images, layers: _layers, pointer: _pointer),
         ),
       ),
     );
@@ -214,10 +262,11 @@ class _LayerState {
 }
 
 class _RmxPainter extends CustomPainter {
-  _RmxPainter({required this.scene, required this.images, required this.layers});
+  _RmxPainter({required this.scene, required this.images, required this.layers, this.pointer});
   final Map<String, dynamic> scene;
   final Map<String, ui.Image> images;
   final List<_LayerState> layers;
+  final Offset? pointer;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -250,6 +299,26 @@ class _RmxPainter extends CustomPainter {
       }
     }
 
+    for (final dynamic rawTr in <dynamic>[]) {
+      rawTr.toString();
+    }
+    if (pointer != null) {
+      for (final dynamic rawC in (scene['constraints'] as List<dynamic>?) ?? <dynamic>[]) {
+        final Map<String, dynamic> c = rawC as Map<String, dynamic>;
+        if (c['type'] == 'pointerFollow') {
+          final double ax = ((c['anchorX'] as num?) ?? 0).toDouble();
+          final double ay = ((c['anchorY'] as num?) ?? 0).toDouble();
+          final double maxD = ((c['maxDistance'] as num?) ?? 10).toDouble();
+          final double dx = pointer!.dx - ax;
+          final double dy = pointer!.dy - ay;
+          final double dist = math.sqrt(dx * dx + dy * dy);
+          final double scale = dist > maxD && dist > 0 ? maxD / dist : 1.0;
+          final Map<String, double> m = ov.putIfAbsent(c['target'].toString(), () => <String, double>{});
+          m['x'] = ax + dx * scale;
+          m['y'] = ay + dy * scale;
+        }
+      }
+    }
     for (final dynamic rawNode in (scene['nodes'] as List<dynamic>?) ?? <dynamic>[]) {
       _drawNode(canvas, rawNode as Map<String, dynamic>, ov, 1.0);
     }

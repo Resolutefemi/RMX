@@ -1,1 +1,1 @@
-export { RmxPlayer, type RmxScene, type RmxPlayerProps } from './rmx-player';
+export { RmxPlayer, loadRmxb, type RmxScene, type RmxConstraint, type RmxPlayerProps } from './rmx-player';

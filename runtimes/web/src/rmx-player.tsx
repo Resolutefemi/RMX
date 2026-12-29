@@ -40,11 +40,21 @@ export interface RmxNode {
   children?: RmxNode[];
 }
 
+export interface RmxConstraint {
+  id: string;
+  type: 'pointerFollow';
+  target: string;
+  anchorX: number;
+  anchorY: number;
+  maxDistance: number;
+}
+
 export interface RmxScene {
   rmx: string;
   artboard: { width: number; height: number; defaultStateMachine?: string };
   assets?: Record<string, { type: 'image'; file: string }>;
   nodes: RmxNode[];
+  constraints?: RmxConstraint[];
   animations: Record<string, RmxAnimation>;
   stateMachines?: Record<string, {
     inputs?: Record<string, { type: 'number' | 'bool' | 'trigger'; default?: number | boolean }>;
@@ -63,9 +73,44 @@ export interface RmxScene {
   }>;
 }
 
+export async function loadRmxb(buffer: ArrayBuffer): Promise<{ scene: RmxScene; assetUrls: Record<string, string> }> {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'RMXB') {
+    throw new Error('Invalid RMXB magic header');
+  }
+  const manifestLen = view.getUint32(6, true);
+  const compressed = bytes.slice(10, 10 + manifestLen);
+  const ds = new DecompressionStream('deflate');
+  const writer = ds.writable.getWriter();
+  void writer.write(compressed);
+  void writer.close();
+  const manifestText = await new Response(ds.readable).text();
+  const scene = JSON.parse(manifestText) as RmxScene;
+
+  let offset = 10 + manifestLen;
+  const assetCount = view.getUint16(offset, true);
+  offset += 2;
+  const assetUrls: Record<string, string> = {};
+  const dec = new TextDecoder();
+  for (let i = 0; i < assetCount; i++) {
+    const nameLen = view.getUint16(offset, true);
+    offset += 2;
+    const name = dec.decode(bytes.slice(offset, offset + nameLen));
+    offset += nameLen;
+    const dataLen = view.getUint32(offset, true);
+    offset += 4;
+    const blob = new Blob([bytes.slice(offset, offset + dataLen)], { type: 'image/webp' });
+    offset += dataLen;
+    assetUrls[name] = URL.createObjectURL(blob);
+  }
+  return { scene, assetUrls };
+}
+
 export interface RmxPlayerProps {
   scene: RmxScene;
   assetBaseUrl?: string;
+  assetOverrides?: Record<string, string>;
   inputs?: Record<string, number | boolean>;
   triggers?: Record<string, number>;
   width?: number;
@@ -114,6 +159,7 @@ function toCssColor(hex: string): string {
 export function RmxPlayer({
   scene,
   assetBaseUrl = '',
+  assetOverrides,
   inputs = {},
   triggers = {},
   width,
@@ -125,6 +171,7 @@ export function RmxPlayer({
   const inputsRef = useRef(inputs);
   const pendingTriggersRef = useRef<Set<string>>(new Set());
   const prevTriggersRef = useRef<Record<string, number>>({});
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
 
   inputsRef.current = inputs;
 
@@ -147,7 +194,7 @@ export function RmxPlayer({
     for (const [k, meta] of Object.entries(scene.assets ?? {})) {
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.src = assetBaseUrl ? `${assetBaseUrl.replace(/\/$/, '')}/${meta.file}` : meta.file;
+      img.src = assetOverrides?.[k] ?? (assetBaseUrl ? `${assetBaseUrl.replace(/\/$/, '')}/${meta.file}` : meta.file);
       loadedImages.set(k, img);
     }
 
@@ -303,6 +350,22 @@ export function RmxPlayer({
       }
       pendingTriggersRef.current.clear();
 
+      // Apply pointerFollow constraints (real-time cursor/touch eye tracking)
+      if (pointerRef.current && scene.constraints?.length) {
+        const ptr = pointerRef.current;
+        for (const c of scene.constraints) {
+          if (c.type === 'pointerFollow') {
+            const dx = ptr.x - c.anchorX;
+            const dy = ptr.y - c.anchorY;
+            const dist = Math.hypot(dx, dy);
+            const scale = dist > c.maxDistance && dist > 0 ? c.maxDistance / dist : 1;
+            overrides[c.target] ??= {};
+            overrides[c.target].x = c.anchorX + dx * scale;
+            overrides[c.target].y = c.anchorY + dy * scale;
+          }
+        }
+      }
+
       const dpr = window.devicePixelRatio || 1;
       const aw = scene.artboard.width;
       const ah = scene.artboard.height;
@@ -338,13 +401,29 @@ export function RmxPlayer({
       }
     };
 
+    const handleMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointerRef.current = {
+        x: ((e.clientX - rect.left) / rect.width) * scene.artboard.width,
+        y: ((e.clientY - rect.top) / rect.height) * scene.artboard.height,
+      };
+    };
+
+    const handleLeave = () => {
+      pointerRef.current = null;
+    };
+
     canvas.addEventListener('click', handleClick);
+    canvas.addEventListener('pointermove', handleMove);
+    canvas.addEventListener('pointerleave', handleLeave);
     raf = window.requestAnimationFrame(tick);
     return () => {
       window.cancelAnimationFrame(raf);
       canvas.removeEventListener('click', handleClick);
+      canvas.removeEventListener('pointermove', handleMove);
+      canvas.removeEventListener('pointerleave', handleLeave);
     };
-  }, [scene, assetBaseUrl, onEvent]);
+  }, [scene, assetBaseUrl, assetOverrides, onEvent]);
 
   const w = width ?? scene.artboard.width;
   const h = height ?? scene.artboard.height;

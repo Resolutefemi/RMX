@@ -1,0 +1,51 @@
+{
+  "rmx": "1.0",
+  "artboard": { "name": "EyeTracker", "width": 320, "height": 320, "defaultStateMachine": "TrackSM" },
+  "nodes": [
+    { "id": "face", "type": "ellipse", "x": 160, "y": 160, "width": 220, "height": 220, "fill": "#FF1A73E8" },
+    { "id": "eye_l", "type": "ellipse", "x": 116, "y": 144, "width": 54, "height": 54, "fill": "#FFFFFFFF" },
+    { "id": "eye_r", "type": "ellipse", "x": 204, "y": 144, "width": 54, "height": 54, "fill": "#FFFFFFFF" },
+    { "id": "pupil_l", "type": "ellipse", "x": 116, "y": 144, "width": 24, "height": 24, "fill": "#FF0F172A" },
+    { "id": "pupil_r", "type": "ellipse", "x": 204, "y": 144, "width": 24, "height": 24, "fill": "#FF0F172A" }
+  ],
+  "constraints": [
+    { "id": "look_l", "type": "pointerFollow", "target": "pupil_l", "anchorX": 116, "anchorY": 144, "maxDistance": 11 },
+    { "id": "look_r", "type": "pointerFollow", "target": "pupil_r", "anchorX": 204, "anchorY": 144, "maxDistance": 11 }
+  ],
+  "animations": {
+    "Blink": {
+      "duration": 180,
+      "fps": 60,
+      "loop": "loop",
+      "tracks": [
+        {
+          "target": "eye_l",
+          "property": "scaleY",
+          "keyframes": [
+            { "frame": 0, "value": 1.0, "ease": "hold" },
+            { "frame": 166, "value": 1.0, "ease": "easeInOut" },
+            { "frame": 173, "value": 0.08, "ease": "easeInOut" },
+            { "frame": 180, "value": 1.0, "ease": "linear" }
+          ]
+        },
+        {
+          "target": "eye_r",
+          "property": "scaleY",
+          "keyframes": [
+            { "frame": 0, "value": 1.0, "ease": "hold" },
+            { "frame": 166, "value": 1.0, "ease": "easeInOut" },
+            { "frame": 173, "value": 0.08, "ease": "easeInOut" },
+            { "frame": 180, "value": 1.0, "ease": "linear" }
+          ]
+        }
+      ]
+    }
+  },
+  "stateMachines": {
+    "TrackSM": {
+      "layers": [
+        { "name": "Blink", "entry": "Idle", "states": { "Idle": { "animation": "Blink" } }, "transitions": [] }
+      ]
+    }
+  }
+}

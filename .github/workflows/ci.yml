@@ -23,18 +23,21 @@ jobs:
       - name: Verify, build .rmxb, and generate Dart/TS bindings
         run: |
           RMX=./cli/rust/target/release/rmx
-          for ex in renance_keycap streak_flame renance_raccoon; do
+          for ex in renance_keycap streak_flame renance_raccoon eye_tracker; do
             $RMX verify examples/$ex
             $RMX inspect examples/$ex
             $RMX build examples/$ex --out build/$ex.rmxb
             $RMX codegen examples/$ex --lang dart --out build/${ex}_controller.dart
             $RMX codegen examples/$ex --lang ts --out build/${ex}_types.ts
           done
-      - name: Test svg2rmx + headless Python preview
+      - name: Test svg2rmx, png2rig, and headless Python preview
         run: |
           python3 -m pip install --no-cache-dir pillow
           python3 cli/rmx.py preview examples/renance_keycap --frame 15 --out build/preview_keycap.png
           python3 cli/rmx.py preview examples/renance_raccoon --frame 15 --out build/preview_raccoon.png
+          ./cli/rust/target/release/rmx png2rig examples/renance_raccoon/assets/wave.webp --out build/auto_rigged
+          ./cli/rust/target/release/rmx verify build/auto_rigged
+          ./cli/rust/target/release/rmx build build/auto_rigged --out build/auto_rigged.rmxb
           cat << 'EOF' > build/test.svg
           <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
             <rect id="box" x="10" y="10" width="80" height="80" rx="16" fill="#FF1A73E8"/>
