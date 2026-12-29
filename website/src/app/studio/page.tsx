@@ -10,6 +10,8 @@ import {
   MousePointer2,
   Pause,
   Play,
+  Plus,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { RmxPlayer } from '@/components/RmxPlayer';
@@ -30,6 +32,12 @@ function updateNode(nodes: RmxNode[], id: string, patch: Partial<RmxNode>): RmxN
     if (n.children?.length) return { ...n, children: updateNode(n.children, id, patch) };
     return n;
   });
+}
+
+function removeNode(nodes: RmxNode[], id: string): RmxNode[] {
+  return nodes
+    .filter((n) => n.id !== id)
+    .map((n) => (n.children?.length ? { ...n, children: removeNode(n.children, id) } : n));
 }
 
 function StudioInner() {
@@ -90,6 +98,35 @@ function StudioInner() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Invalid JSON');
     }
+  };
+
+  const activeLayer = sm?.layers?.[0];
+  const activeState = activeLayer ? activeLayer.states[activeLayer.entry] : undefined;
+  const activeAnimName =
+    activeState?.animation ?? activeState?.stops?.[0]?.animation ?? Object.keys(scene.animations)[0];
+  const activeAnim = activeAnimName ? scene.animations[activeAnimName] : undefined;
+
+  const handleAddNode = (type: 'rect' | 'ellipse') => {
+    const id = `${type}_${Math.floor(Math.random() * 900 + 100)}`;
+    const newNode: RmxNode = {
+      id,
+      type,
+      x: Math.round(scene.artboard.width / 2),
+      y: Math.round(scene.artboard.height / 2),
+      width: 64,
+      height: 64,
+      cornerRadius: type === 'rect' ? 12 : undefined,
+      fill: '#FF3084FF',
+    };
+    commitScene({ ...scene, nodes: [...scene.nodes, newNode] });
+    setSelectedId(id);
+  };
+
+  const handleDeleteNode = () => {
+    if (!selectedId) return;
+    const nextNodes = removeNode(scene.nodes, selectedId);
+    commitScene({ ...scene, nodes: nextNodes });
+    setSelectedId(nextNodes[0]?.id ?? null);
   };
 
   const handleNodePatch = (patch: Partial<RmxNode>) => {
@@ -181,9 +218,9 @@ function StudioInner() {
   }, []);
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col bg-rmx-bg">
+    <div className="flex h-[calc(100vh-4rem)] flex-col bg-black">
       {/* Studio Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rmx-border bg-rmx-surface px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0e0e0e] px-4 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-2 text-xs font-bold uppercase tracking-wider text-blue-400">Studio</span>
           {RMX_PRESETS.map((p) => (
@@ -239,8 +276,37 @@ function StudioInner() {
       {/* Main 3-Pane Workspace */}
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[248px_1fr_340px]">
         {/* Left: Scene Tree & Inputs */}
-        <aside className="overflow-y-auto border-b border-rmx-border bg-rmx-surface/60 p-3 lg:border-b-0 lg:border-r">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Scene Tree</div>
+        <aside className="overflow-y-auto border-b border-white/10 bg-[#0a0a0a] p-3 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between">
+            <div className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-white/50">Scene Tree</div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleAddNode('rect')}
+                className="inline-flex items-center gap-0.5 rounded-[3px] border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-white/80 hover:border-white/30 hover:text-white"
+                title="Add Rect"
+              >
+                <Plus className="h-2.5 w-2.5" /> R
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAddNode('ellipse')}
+                className="inline-flex items-center gap-0.5 rounded-[3px] border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-white/80 hover:border-white/30 hover:text-white"
+                title="Add Ellipse"
+              >
+                <Plus className="h-2.5 w-2.5" /> O
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteNode}
+                disabled={!selectedId}
+                className="inline-flex items-center rounded-[3px] border border-white/10 bg-white/5 p-1 text-white/60 hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-30"
+                title="Delete selected node"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          </div>
           <div className="mt-2 space-y-1">
             {flatNodes.map(({ node, depth }) => (
               <button
@@ -352,39 +418,80 @@ function StudioInner() {
           </div>
 
           {/* Timeline Bar */}
-          <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-rmx-border bg-rmx-surface px-3 py-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPlaying((v) => {
-                  if (!v) setScrubValue(null);
-                  return !v;
-                });
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white hover:bg-blue-500"
-              aria-label={playing ? 'Pause' : 'Play'}
-            >
-              {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(1, Math.round(duration))}
-              value={Math.round(scrubValue ?? frame)}
-              onChange={(e) => {
-                setPlaying(false);
-                setScrubValue(Number(e.target.value));
-              }}
-              className="flex-1 accent-blue-500"
-            />
-            <span className="w-12 text-right font-mono text-xs text-slate-300">
-              f:{Math.round(scrubValue ?? frame)}
-            </span>
+          <div className="w-full max-w-2xl rounded-[6px] border border-white/10 bg-[#0a0a0a] p-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlaying((v) => {
+                    if (!v) setScrubValue(null);
+                    return !v;
+                  });
+                }}
+                className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-white text-black hover:bg-[#dfe0e3]"
+                aria-label={playing ? 'Pause' : 'Play'}
+              >
+                {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(1, Math.round(duration))}
+                value={Math.round(scrubValue ?? frame)}
+                onChange={(e) => {
+                  setPlaying(false);
+                  setScrubValue(Number(e.target.value));
+                }}
+                className="flex-1 accent-[#3084FF]"
+              />
+              <span className="w-16 text-right font-mono text-[11px] text-white/70">
+                f:{Math.round(scrubValue ?? frame)}/{Math.round(duration)}
+              </span>
+            </div>
+
+            {/* Track Lanes with #3084FF keyframe diamonds */}
+            {activeAnim && activeAnim.tracks.length > 0 && (
+              <div className="mt-3 space-y-1.5 border-t border-white/10 pt-2.5">
+                {activeAnim.tracks.slice(0, 5).map((tr, idx) => {
+                  const dur = Math.max(1, activeAnim.duration || duration);
+                  const playheadPct = Math.min(100, Math.max(0, ((scrubValue ?? frame) / dur) * 100));
+                  return (
+                    <div key={`${tr.target}-${tr.property}-${idx}`} className="flex items-center gap-2 text-[10px]">
+                      <div className="w-28 truncate font-mono text-white/55">
+                        {tr.target}.{tr.property}
+                      </div>
+                      <div className="relative h-4 flex-1 rounded-[2px] bg-white/[0.04]">
+                        <div
+                          className="pointer-events-none absolute bottom-0 top-0 w-px bg-white/40"
+                          style={{ left: `${playheadPct}%` }}
+                        />
+                        {tr.keyframes.map((kf) => {
+                          const pct = Math.min(100, Math.max(0, (kf.frame / dur) * 100));
+                          return (
+                            <button
+                              key={kf.frame}
+                              type="button"
+                              title={`Jump to f:${kf.frame} (${kf.value})`}
+                              onClick={() => {
+                                setPlaying(false);
+                                setScrubValue(kf.frame);
+                              }}
+                              className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-[#3084FF] transition hover:scale-125 hover:bg-white"
+                              style={{ left: `${pct}%` }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
         {/* Right: Visual Inspector / Live JSON */}
-        <aside className="flex min-h-0 flex-col border-t border-rmx-border bg-rmx-surface/60 p-3 lg:border-l lg:border-t-0">
+        <aside className="flex min-h-0 flex-col border-t border-white/10 bg-[#0a0a0a] p-3 lg:border-l lg:border-t-0">
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-rmx-bg p-1">
             <button
               type="button"
