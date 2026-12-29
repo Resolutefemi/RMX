@@ -82,17 +82,27 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
   Duration _lastElapsed = Duration.zero;
   Offset? _pointer;
 
+  bool _loaded = false;
+
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick)..start();
-    _load();
   }
 
-  Future<void> _load() async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _load(DefaultAssetBundle.of(context));
+    }
+  }
+
+  Future<void> _load(AssetBundle bundle) async {
     late final Map<String, dynamic> scene;
     if (widget.isBinary) {
-      final ByteData rawBin = await rootBundle.load(widget.assetPath);
+      final ByteData rawBin = await bundle.load(widget.assetPath);
       final Uint8List bytes = rawBin.buffer.asUint8List();
       final ByteData view = ByteData.sublistView(bytes);
       final int manifestLen = view.getUint32(6, Endian.little);
@@ -115,7 +125,7 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
         _images[name] = fi.image;
       }
     } else {
-      final String raw = await rootBundle.loadString(widget.assetPath);
+      final String raw = await bundle.loadString(widget.assetPath);
       scene = jsonDecode(raw) as Map<String, dynamic>;
       final String baseDir = widget.assetPath.contains('/')
           ? widget.assetPath.substring(0, widget.assetPath.lastIndexOf('/'))
@@ -125,7 +135,7 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
       for (final MapEntry<String, dynamic> e in assets.entries) {
         final String file = (e.value as Map<String, dynamic>)['file'].toString();
         final String fullPath = baseDir.isEmpty ? file : '$baseDir/$file';
-        final ByteData data = await rootBundle.load(fullPath);
+        final ByteData data = await bundle.load(fullPath);
         final ui.Codec codec =
             await ui.instantiateImageCodec(data.buffer.asUint8List());
         final ui.FrameInfo fi = await codec.getNextFrame();
