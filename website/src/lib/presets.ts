@@ -129,24 +129,30 @@ export const RMX_PRESETS: PresetMeta[] = [
         },
       ],
       animations: {
-        IdleFloat: {
-          duration: 120,
+        Idle: {
+          duration: 60,
           fps: 60,
           loop: 'loop',
           tracks: [
             {
               target: 'switch_3d',
               property: 'y',
-              keyframes: [
-                { frame: 0, value: 160, ease: 'easeInOut' },
-                { frame: 60, value: 150, ease: 'easeInOut' },
-                { frame: 120, value: 160 },
-              ],
+              keyframes: [{ frame: 0, value: 160 }],
+            },
+            {
+              target: 'switch_3d',
+              property: 'scaleX',
+              keyframes: [{ frame: 0, value: 1 }],
+            },
+            {
+              target: 'switch_3d',
+              property: 'scaleY',
+              keyframes: [{ frame: 0, value: 1 }],
             },
           ],
         },
         KeyPress: {
-          duration: 24,
+          duration: 18,
           fps: 60,
           loop: 'oneShot',
           tracks: [
@@ -154,27 +160,27 @@ export const RMX_PRESETS: PresetMeta[] = [
               target: 'switch_3d',
               property: 'y',
               keyframes: [
-                { frame: 0, value: 160 },
-                { frame: 8, value: 174, ease: 'spring' },
-                { frame: 24, value: 160 },
+                { frame: 0, value: 160, ease: 'easeOut' },
+                { frame: 5, value: 170, ease: 'easeOut' },
+                { frame: 18, value: 160, ease: 'easeInOut' },
               ],
             },
             {
               target: 'switch_3d',
               property: 'scaleX',
               keyframes: [
-                { frame: 0, value: 1 },
-                { frame: 8, value: 0.94, ease: 'spring' },
-                { frame: 24, value: 1 },
+                { frame: 0, value: 1, ease: 'easeOut' },
+                { frame: 5, value: 0.965, ease: 'easeOut' },
+                { frame: 18, value: 1, ease: 'easeInOut' },
               ],
             },
             {
               target: 'switch_3d',
               property: 'scaleY',
               keyframes: [
-                { frame: 0, value: 1 },
-                { frame: 8, value: 0.94, ease: 'spring' },
-                { frame: 24, value: 1 },
+                { frame: 0, value: 1, ease: 'easeOut' },
+                { frame: 5, value: 0.965, ease: 'easeOut' },
+                { frame: 18, value: 1, ease: 'easeInOut' },
               ],
             },
           ],
@@ -188,7 +194,7 @@ export const RMX_PRESETS: PresetMeta[] = [
               name: 'Main',
               entry: 'Idle',
               states: {
-                Idle: { animation: 'IdleFloat' },
+                Idle: { animation: 'Idle' },
                 Pressed: { animation: 'KeyPress' },
               },
               transitions: [
@@ -217,7 +223,7 @@ export const RMX_PRESETS: PresetMeta[] = [
       ],
       animations: {
         IdleBreathe: {
-          duration: 120,
+          duration: 180,
           fps: 60,
           loop: 'loop',
           tracks: [
@@ -226,8 +232,8 @@ export const RMX_PRESETS: PresetMeta[] = [
               property: 'scaleY',
               keyframes: [
                 { frame: 0, value: 1, ease: 'easeInOut' },
-                { frame: 60, value: 1.04, ease: 'easeInOut' },
-                { frame: 120, value: 1 },
+                { frame: 90, value: 1.022, ease: 'easeInOut' },
+                { frame: 180, value: 1 },
               ],
             },
           ],
@@ -345,12 +351,11 @@ export const RMX_PRESETS: PresetMeta[] = [
       ],
       animations: {
         Burn: {
-          duration: 90,
+          duration: 160,
           fps: 60,
           loop: 'loop',
           tracks: [
-            { target: 'mascot', property: 'scaleY', keyframes: [{ frame: 0, value: 1, ease: 'easeInOut' }, { frame: 45, value: 1.05, ease: 'easeInOut' }, { frame: 90, value: 1 }] },
-            { target: 'mascot', property: 'y', keyframes: [{ frame: 0, value: 166, ease: 'easeInOut' }, { frame: 45, value: 156, ease: 'easeInOut' }, { frame: 90, value: 166 }] },
+            { target: 'mascot', property: 'scaleY', keyframes: [{ frame: 0, value: 1, ease: 'easeInOut' }, { frame: 80, value: 1.025, ease: 'easeInOut' }, { frame: 160, value: 1 }] },
           ],
         },
       },

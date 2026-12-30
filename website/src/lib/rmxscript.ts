@@ -36,21 +36,21 @@ on tap -> state excited
   },
   tracker: {
     label: 'switch3d.rmxs',
-    code: `// 3D Mechanical Keyframe Switch in RMXScript
+    code: `// Tactile 3D Mechanical Keyframe Switch
 scene KeyframeSwitch 320x320
 
 btn = sprite(160, 160, 220, 220, "/mascots/rmx-keyframe-button.jpg")
 
 state idle {
-  btn.y = wave(160, 8, 1)
-  btn.scaleX = wave(1.0, 0.02, 1)
-  btn.scaleY = wave(1.0, 0.02, 1)
+  btn.y = 160
+  btn.scaleX = 1.0
+  btn.scaleY = 1.0
 }
 
 state pressed {
-  btn.y = wave(170, 12, 2)
-  btn.scaleX = wave(0.94, 0.06, 2)
-  btn.scaleY = wave(0.94, 0.06, 2)
+  btn.y = 170
+  btn.scaleX = 0.96
+  btn.scaleY = 0.96
 }
 
 on tap -> state pressed
