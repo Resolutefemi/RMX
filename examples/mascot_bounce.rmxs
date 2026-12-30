@@ -1,0 +1,23 @@
+// Native RMXScript example compiled by `rmx compile`
+scene MascotBounce 320x320
+
+shadow = ellipse(160, 266, 128, 22, "#40000000")
+sparks = emitter(160, 120, 10, 62, "#FFFFD54F")
+mascot = sprite(160, 166, 178, 178, "/mascots/excited-jump.webp")
+
+spring mascot anchor(160, 166) max(14)
+
+state idle {
+  mascot.y = wave(166, 14, 1)
+  mascot.scaleX = pulse(0.96, 1.04, 1)
+  mascot.scaleY = pulse(1.04, 0.96, 1)
+  shadow.scaleX = wave(1.0, 0.14, 1)
+}
+
+state excited {
+  mascot.y = wave(150, 32, 2)
+  mascot.scaleX = wave(1.06, 0.12, 2)
+  mascot.scaleY = wave(0.96, -0.12, 2)
+}
+
+on tap -> state excited

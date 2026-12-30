@@ -1,3 +1,5 @@
+mod rmxscript;
+
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
 use serde::{Deserialize, Serialize};
@@ -637,6 +639,21 @@ fn main() -> ExitCode {
         "png2rig" => {
             let out = PathBuf::from(flag_val(&args, "--out").unwrap_or("rigged_mascot"));
             cmd_png2rig(&target, &out)
+        }
+        "compile" => {
+            let out = PathBuf::from(flag_val(&args, "--out").unwrap_or("build/scene.rmx.json"));
+            fs::read_to_string(&target)
+                .map_err(|e| format!("Failed to read {}: {e}", target.display()))
+                .and_then(|src| rmxscript::compile_rmxscript(&src))
+                .and_then(|val| {
+                    if let Some(parent) = out.parent() {
+                        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+                    }
+                    let txt = serde_json::to_string_pretty(&val).map_err(|e| e.to_string())?;
+                    fs::write(&out, txt).map_err(|e| e.to_string())?;
+                    println!("Compiled {} -> {}", target.display(), out.display());
+                    Ok(())
+                })
         }
         "studio" => {
             let port: u16 = flag_val(&args, "--port").and_then(|s| s.parse().ok()).unwrap_or(4173);
