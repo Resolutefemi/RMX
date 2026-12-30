@@ -125,6 +125,7 @@ export function RmxPlayer({
       Array<{ x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string }>
     >();
     const spawnAcc = new Map<string, number>();
+    const springs = new Map<string, { x: number; y: number; vx: number; vy: number }>();
     let lastTs = performance.now();
     let raf = 0;
 
@@ -339,10 +340,10 @@ export function RmxPlayer({
       }
       pendingTriggersRef.current.clear();
 
-      if (pointerRef.current && !dragRef.current && scene.constraints?.length) {
+      if (scene.constraints?.length) {
         const ptr = pointerRef.current;
         for (const c of scene.constraints) {
-          if (c.type === 'pointerFollow') {
+          if (c.type === 'pointerFollow' && ptr && !dragRef.current) {
             const dx = ptr.x - c.anchorX;
             const dy = ptr.y - c.anchorY;
             const dist = Math.hypot(dx, dy);
@@ -350,6 +351,22 @@ export function RmxPlayer({
             overrides[c.target] ??= {};
             overrides[c.target].x = c.anchorX + dx * scale;
             overrides[c.target].y = c.anchorY + dy * scale;
+          } else if (c.type === 'springBone') {
+            const st = springs.get(c.id) ?? { x: c.anchorX, y: c.anchorY, vx: 0, vy: 0 };
+            const tx = ptr && !dragRef.current ? c.anchorX + Math.max(-c.maxDistance, Math.min(c.maxDistance, (ptr.x - c.anchorX) * 0.35)) : c.anchorX;
+            const ty = ptr && !dragRef.current ? c.anchorY + Math.max(-c.maxDistance, Math.min(c.maxDistance, (ptr.y - c.anchorY) * 0.35)) : c.anchorY;
+            const k = c.stiffness ?? 180;
+            const d = c.damping ?? 14;
+            const ax = (tx - st.x) * k - st.vx * d;
+            const ay = (ty - st.y) * k - st.vy * d;
+            st.vx += ax * dt;
+            st.vy += ay * dt;
+            st.x += st.vx * dt;
+            st.y += st.vy * dt;
+            springs.set(c.id, st);
+            overrides[c.target] ??= {};
+            overrides[c.target].x = st.x;
+            overrides[c.target].y = st.y;
           }
         }
       }

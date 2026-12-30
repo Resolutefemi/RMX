@@ -51,11 +51,13 @@ export interface RmxNode {
 
 export interface RmxConstraint {
   id: string;
-  type: 'pointerFollow' | 'ik2';
+  type: 'pointerFollow' | 'ik2' | 'springBone';
   target: string;
   anchorX: number;
   anchorY: number;
   maxDistance: number;
+  stiffness?: number;
+  damping?: number;
   lowerId?: string;
   len1?: number;
   len2?: number;
