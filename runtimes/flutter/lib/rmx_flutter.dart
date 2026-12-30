@@ -44,6 +44,7 @@ class RmxPlayer extends StatefulWidget {
     super.key,
     this.controller,
     this.data = const <String, Object>{},
+    this.theme = const <String, String>{},
     this.width,
     this.height,
     this.onTap,
@@ -54,6 +55,7 @@ class RmxPlayer extends StatefulWidget {
     super.key,
     this.controller,
     this.data = const <String, Object>{},
+    this.theme = const <String, String>{},
     this.width,
     this.height,
     this.onTap,
@@ -63,6 +65,7 @@ class RmxPlayer extends StatefulWidget {
   final bool isBinary;
   final RmxController? controller;
   final Map<String, Object> data;
+  final Map<String, String> theme;
   final double? width;
   final double? height;
   final VoidCallback? onTap;
@@ -77,6 +80,7 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
   final List<_LayerState> _layers = <_LayerState>[];
   final Map<String, List<_RmxParticle>> _particles = <String, List<_RmxParticle>>{};
   final Map<String, double> _spawnAcc = <String, double>{};
+  final Map<String, _SpringState> _springs = <String, _SpringState>{};
   final math.Random _rng = math.Random();
   late final Ticker _ticker;
   Duration _lastElapsed = Duration.zero;
@@ -236,6 +240,27 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
         _stepEmitters(rawNode as Map<String, dynamic>, dt);
       }
     }
+    for (final dynamic rawC in (_scene!['constraints'] as List<dynamic>?) ?? <dynamic>[]) {
+      final Map<String, dynamic> c = rawC as Map<String, dynamic>;
+      if (c['type'] != 'springBone') continue;
+      final String id = c['id'].toString();
+      final double ax = ((c['anchorX'] as num?) ?? 0).toDouble();
+      final double ay = ((c['anchorY'] as num?) ?? 0).toDouble();
+      final double maxD = ((c['maxDistance'] as num?) ?? 12).toDouble();
+      final double k = ((c['stiffness'] as num?) ?? 180).toDouble();
+      final double d = ((c['damping'] as num?) ?? 14).toDouble();
+      final _SpringState st = _springs.putIfAbsent(id, () => _SpringState(x: ax, y: ay));
+      final double tx = _pointer != null
+          ? ax + ((_pointer!.dx - ax) * 0.35).clamp(-maxD, maxD)
+          : ax;
+      final double ty = _pointer != null
+          ? ay + ((_pointer!.dy - ay) * 0.35).clamp(-maxD, maxD)
+          : ay;
+      st.vx += ((tx - st.x) * k - st.vx * d) * dt;
+      st.vy += ((ty - st.y) * k - st.vy * d) * dt;
+      st.x += st.vx * dt;
+      st.y += st.vy * dt;
+    }
     if (mounted) setState(() {});
   }
 
@@ -323,7 +348,9 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
             images: _images,
             layers: _layers,
             particles: _particles,
+            springs: _springs,
             data: widget.data,
+            theme: widget.theme,
             controller: widget.controller,
             pointer: _pointer,
           ),
@@ -331,6 +358,14 @@ class _RmxPlayerState extends State<RmxPlayer> with SingleTickerProviderStateMix
       ),
     );
   }
+}
+
+class _SpringState {
+  _SpringState({required this.x, required this.y});
+  double x;
+  double y;
+  double vx = 0;
+  double vy = 0;
 }
 
 class _LayerState {
@@ -366,7 +401,9 @@ class _RmxPainter extends CustomPainter {
     required this.images,
     required this.layers,
     required this.particles,
+    required this.springs,
     required this.data,
+    required this.theme,
     this.controller,
     this.pointer,
   });
@@ -374,7 +411,9 @@ class _RmxPainter extends CustomPainter {
   final Map<String, ui.Image> images;
   final List<_LayerState> layers;
   final Map<String, List<_RmxParticle>> particles;
+  final Map<String, _SpringState> springs;
   final Map<String, Object> data;
+  final Map<String, String> theme;
   final RmxController? controller;
   final Offset? pointer;
 
@@ -476,6 +515,17 @@ class _RmxPainter extends CustomPainter {
     for (final dynamic rawTr in <dynamic>[]) {
       rawTr.toString();
     }
+    for (final dynamic rawC in (scene['constraints'] as List<dynamic>?) ?? <dynamic>[]) {
+      final Map<String, dynamic> c = rawC as Map<String, dynamic>;
+      if (c['type'] == 'springBone') {
+        final _SpringState? st = springs[c['id'].toString()];
+        if (st != null) {
+          final Map<String, double> m = ov.putIfAbsent(c['target'].toString(), () => <String, double>{});
+          m['x'] = st.x;
+          m['y'] = st.y;
+        }
+      }
+    }
     if (pointer != null) {
       for (final dynamic rawC in (scene['constraints'] as List<dynamic>?) ?? <dynamic>[]) {
         final Map<String, dynamic> c = rawC as Map<String, dynamic>;
@@ -562,7 +612,7 @@ class _RmxPainter extends CustomPainter {
       }
     } else if (type == 'path' && n['d'] != null) {
       final ui.Path p = _parseSvgPath(n['d'].toString());
-      final Paint? fillPaint = _buildFillPaint(n['fill'], Rect.fromLTWH(-120, -120, 240, 240), op);
+      final Paint? fillPaint = _buildFillPaint(n['fill'], Rect.fromLTWH(-120, -120, 240, 240), op, theme);
       if (fillPaint != null) canvas.drawPath(p, fillPaint);
       if (n['stroke'] is Map<String, dynamic>) {
         final Map<String, dynamic> st = n['stroke'] as Map<String, dynamic>;
@@ -585,7 +635,7 @@ class _RmxPainter extends CustomPainter {
       final double w = ((n['width'] as num?) ?? 0).toDouble();
       final double h = ((n['height'] as num?) ?? 0).toDouble();
       final Rect rect = Rect.fromCenter(center: Offset.zero, width: w, height: h);
-      final Paint? p = _buildFillPaint(n['fill'], rect, op);
+      final Paint? p = _buildFillPaint(n['fill'], rect, op, theme);
       if (p != null) {
         if (type == 'ellipse') {
           canvas.drawOval(rect, p);
@@ -611,9 +661,11 @@ class _RmxPainter extends CustomPainter {
     canvas.restore();
   }
 
-  static Paint? _buildFillPaint(Object? fill, Rect bounds, double op) {
+  static Paint? _buildFillPaint(
+      Object? fill, Rect bounds, double op, Map<String, String> theme) {
     if (fill is String) {
-      final Color c = _parseHex(fill);
+      final String resolved = fill.startsWith(r'$') ? (theme[fill] ?? '#FF3084FF') : fill;
+      final Color c = _parseHex(resolved);
       return Paint()..color = c.withValues(alpha: c.a * op);
     }
     if (fill is Map<String, dynamic>) {

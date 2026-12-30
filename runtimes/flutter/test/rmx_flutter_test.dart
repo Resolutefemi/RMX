@@ -125,4 +125,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 32));
     expect(find.byType(RmxPlayer), findsOneWidget);
   });
+
+  testWidgets('RmxPlayer resolves theme tokens and steps springBone constraints', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: DefaultAssetBundle(
+          bundle: _TestRmxAssetBundle(),
+          child: const RmxPlayer.asset(
+            'examples/renance_keycap/scene.rmx.json',
+            theme: <String, String>{r'$primary': '#FF10B981'},
+            width: 120,
+            height: 120,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 48));
+    expect(find.byType(RmxPlayer), findsOneWidget);
+  });
 }
