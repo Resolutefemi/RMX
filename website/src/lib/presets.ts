@@ -110,36 +110,22 @@ export interface PresetMeta {
 export const RMX_PRESETS: PresetMeta[] = [
   {
     id: 'keycap',
-    title: '3D Tactile Keycap',
+    title: '3D Keyframe Switch',
     category: 'UI',
-    description: 'Spring-loaded click trigger with floating idle loop and layered depth.',
-    tags: ['Trigger', 'Spring', 'Listener'],
+    description: 'Studio-lit mechanical macro switch with glowing #3084FF diamond and spring click trigger.',
+    tags: ['3D Object', 'Trigger', 'Spring'],
     scene: {
       rmx: '1.0',
-      artboard: { name: 'RenanceKeycap', width: 320, height: 320, defaultStateMachine: 'KeycapSM' },
+      artboard: { name: 'KeyframeSwitch', width: 320, height: 320, defaultStateMachine: 'SwitchSM' },
       nodes: [
         {
-          id: 'keycap_root',
-          type: 'group',
+          id: 'switch_3d',
+          type: 'image',
+          src: '/mascots/rmx-keyframe-button.jpg',
           x: 160,
-          y: 164,
-          children: [
-            { id: 'shadow', type: 'ellipse', x: 0, y: 96, width: 186, height: 30, fill: '#40000000' },
-            { id: 'ledge', type: 'rect', x: 0, y: 12, width: 176, height: 176, cornerRadius: 44, fill: '#FF114EA8' },
-            {
-              id: 'key_face',
-              type: 'group',
-              x: 0,
-              y: -8,
-              children: [
-                { id: 'face_base', type: 'rect', x: 0, y: 0, width: 176, height: 176, cornerRadius: 44, fill: '#FF2563EB', stroke: { paint: '#55FFFFFF', width: 5 } },
-                { id: 'gloss', type: 'rect', x: 0, y: -66, width: 112, height: 14, cornerRadius: 7, fill: '#38FFFFFF' },
-                { id: 'r_stem', type: 'rect', x: -24, y: 2, width: 24, height: 92, cornerRadius: 12, fill: '#FFFFFFFF' },
-                { id: 'r_bowl', type: 'rect', x: 6, y: -18, width: 64, height: 52, cornerRadius: 24, stroke: { paint: '#FFFFFFFF', width: 20 } },
-                { id: 'r_leg', type: 'rect', x: 18, y: 24, rotation: -0.52, width: 24, height: 54, cornerRadius: 12, fill: '#FFFFFFFF' },
-              ],
-            },
-          ],
+          y: 160,
+          width: 224,
+          height: 224,
         },
       ],
       animations: {
@@ -149,12 +135,12 @@ export const RMX_PRESETS: PresetMeta[] = [
           loop: 'loop',
           tracks: [
             {
-              target: 'keycap_root',
+              target: 'switch_3d',
               property: 'y',
               keyframes: [
-                { frame: 0, value: 164, ease: 'easeInOut' },
-                { frame: 60, value: 155, ease: 'easeInOut' },
-                { frame: 120, value: 164 },
+                { frame: 0, value: 160, ease: 'easeInOut' },
+                { frame: 60, value: 150, ease: 'easeInOut' },
+                { frame: 120, value: 160 },
               ],
             },
           ],
@@ -165,19 +151,37 @@ export const RMX_PRESETS: PresetMeta[] = [
           loop: 'oneShot',
           tracks: [
             {
-              target: 'key_face',
+              target: 'switch_3d',
               property: 'y',
               keyframes: [
-                { frame: 0, value: -8 },
-                { frame: 8, value: 8, ease: 'spring' },
-                { frame: 24, value: -8 },
+                { frame: 0, value: 160 },
+                { frame: 8, value: 174, ease: 'spring' },
+                { frame: 24, value: 160 },
+              ],
+            },
+            {
+              target: 'switch_3d',
+              property: 'scaleX',
+              keyframes: [
+                { frame: 0, value: 1 },
+                { frame: 8, value: 0.94, ease: 'spring' },
+                { frame: 24, value: 1 },
+              ],
+            },
+            {
+              target: 'switch_3d',
+              property: 'scaleY',
+              keyframes: [
+                { frame: 0, value: 1 },
+                { frame: 8, value: 0.94, ease: 'spring' },
+                { frame: 24, value: 1 },
               ],
             },
           ],
         },
       },
       stateMachines: {
-        KeycapSM: {
+        SwitchSM: {
           inputs: { onPress: { type: 'trigger' } },
           layers: [
             {
@@ -193,81 +197,92 @@ export const RMX_PRESETS: PresetMeta[] = [
               ],
             },
           ],
-          listeners: [{ target: 'face_base', event: 'click', action: 'trigger', input: 'onPress' }],
+          listeners: [{ target: 'switch_3d', event: 'click', action: 'trigger', input: 'onPress' }],
         },
       },
     },
   },
   {
     id: 'eyes',
-    title: 'Pointer Eye Tracker',
-    category: 'Interactive',
-    description: 'Real-time pointerFollow constraints with natural blinking state loop.',
-    tags: ['pointerFollow', 'Blink', 'Constraints'],
+    title: 'Renance Wave Mascot',
+    category: 'Mascot',
+    description: 'Real raccoon mascot with breathing idle loop and bouncy spring tap hop.',
+    tags: ['Mascot', 'Trigger', 'Spring'],
     scene: {
       rmx: '1.0',
-      artboard: { name: 'EyeTracker', width: 320, height: 320, defaultStateMachine: 'TrackSM' },
+      artboard: { name: 'RenanceWave', width: 320, height: 320, defaultStateMachine: 'MascotSM' },
       nodes: [
-        { id: 'face', type: 'ellipse', x: 160, y: 160, width: 220, height: 220, fill: '#FF2563EB' },
-        { id: 'eye_l', type: 'ellipse', x: 116, y: 144, width: 54, height: 54, fill: '#FFFFFFFF' },
-        { id: 'eye_r', type: 'ellipse', x: 204, y: 144, width: 54, height: 54, fill: '#FFFFFFFF' },
-        { id: 'pupil_l', type: 'ellipse', x: 116, y: 144, width: 24, height: 24, fill: '#FF0F172A' },
-        { id: 'pupil_r', type: 'ellipse', x: 204, y: 144, width: 24, height: 24, fill: '#FF0F172A' },
-        { id: 'smile', type: 'rect', x: 160, y: 210, width: 48, height: 10, cornerRadius: 5, fill: '#88FFFFFF' },
-      ],
-      constraints: [
-        { id: 'look_l', type: 'pointerFollow', target: 'pupil_l', anchorX: 116, anchorY: 144, maxDistance: 12 },
-        { id: 'look_r', type: 'pointerFollow', target: 'pupil_r', anchorX: 204, anchorY: 144, maxDistance: 12 },
+        { id: 'shadow', type: 'ellipse', x: 160, y: 266, width: 128, height: 22, fill: '#40000000' },
+        { id: 'mascot', type: 'image', src: '/mascots/wave.webp', x: 160, y: 166, width: 196, height: 196 },
       ],
       animations: {
-        Blink: {
-          duration: 180,
+        IdleBreathe: {
+          duration: 120,
           fps: 60,
           loop: 'loop',
           tracks: [
             {
-              target: 'eye_l',
+              target: 'mascot',
               property: 'scaleY',
               keyframes: [
-                { frame: 0, value: 1, ease: 'hold' },
-                { frame: 166, value: 1, ease: 'easeInOut' },
-                { frame: 173, value: 0.08, ease: 'easeInOut' },
-                { frame: 180, value: 1 },
+                { frame: 0, value: 1, ease: 'easeInOut' },
+                { frame: 60, value: 1.04, ease: 'easeInOut' },
+                { frame: 120, value: 1 },
               ],
             },
+          ],
+        },
+        TapHop: {
+          duration: 28,
+          fps: 60,
+          loop: 'oneShot',
+          tracks: [
             {
-              target: 'eye_r',
-              property: 'scaleY',
+              target: 'mascot',
+              property: 'y',
               keyframes: [
-                { frame: 0, value: 1, ease: 'hold' },
-                { frame: 166, value: 1, ease: 'easeInOut' },
-                { frame: 173, value: 0.08, ease: 'easeInOut' },
-                { frame: 180, value: 1 },
+                { frame: 0, value: 166 },
+                { frame: 12, value: 132, ease: 'spring' },
+                { frame: 28, value: 166 },
               ],
             },
           ],
         },
       },
       stateMachines: {
-        TrackSM: {
-          layers: [{ name: 'Blink', entry: 'Idle', states: { Idle: { animation: 'Blink' } }, transitions: [] }],
+        MascotSM: {
+          inputs: { onTap: { type: 'trigger' } },
+          layers: [
+            {
+              name: 'Main',
+              entry: 'Idle',
+              states: {
+                Idle: { animation: 'IdleBreathe' },
+                Hop: { animation: 'TapHop' },
+              },
+              transitions: [
+                { from: 'Idle', to: 'Hop', condition: { input: 'onTap' } },
+                { from: 'Hop', to: 'Idle', exitTime: 100 },
+              ],
+            },
+          ],
+          listeners: [{ target: 'mascot', event: 'click', action: 'trigger', input: 'onTap' }],
         },
       },
     },
   },
   {
     id: 'mood',
-    title: 'BlendState1D Mood Orb',
+    title: 'BlendState1D Jump',
     category: 'Blend1D',
-    description: 'Smoothly interpolate between Calm and Excited animations from a single float input.',
-    tags: ['Blend1D', 'Data Binding', 'State Machine'],
+    description: 'Smoothly blend the excited mascot between Calm breathing and Hype jumping.',
+    tags: ['Blend1D', 'Mascot', 'State Machine'],
     scene: {
       rmx: '1.0',
-      artboard: { name: 'BlendMood', width: 320, height: 320, defaultStateMachine: 'MoodSM' },
+      artboard: { name: 'BlendMascot', width: 320, height: 320, defaultStateMachine: 'MoodSM' },
       nodes: [
-        { id: 'halo', type: 'ellipse', x: 160, y: 160, width: 210, height: 210, fill: '#223B82F6' },
-        { id: 'orb', type: 'ellipse', x: 160, y: 160, width: 152, height: 152, fill: '#FF2563EB' },
-        { id: 'core', type: 'ellipse', x: 160, y: 152, width: 84, height: 84, fill: '#5593C5FD' },
+        { id: 'shadow', type: 'ellipse', x: 160, y: 266, width: 128, height: 22, fill: '#40000000' },
+        { id: 'mascot', type: 'image', src: '/mascots/excited-jump.webp', x: 160, y: 166, width: 196, height: 196 },
       ],
       animations: {
         Calm: {
@@ -275,8 +290,8 @@ export const RMX_PRESETS: PresetMeta[] = [
           fps: 60,
           loop: 'loop',
           tracks: [
-            { target: 'orb', property: 'scaleX', keyframes: [{ frame: 0, value: 0.88, ease: 'easeInOut' }, { frame: 60, value: 0.94, ease: 'easeInOut' }, { frame: 120, value: 0.88 }] },
-            { target: 'orb', property: 'scaleY', keyframes: [{ frame: 0, value: 0.88, ease: 'easeInOut' }, { frame: 60, value: 0.94, ease: 'easeInOut' }, { frame: 120, value: 0.88 }] },
+            { target: 'mascot', property: 'scaleX', keyframes: [{ frame: 0, value: 0.96, ease: 'easeInOut' }, { frame: 60, value: 1.0, ease: 'easeInOut' }, { frame: 120, value: 0.96 }] },
+            { target: 'mascot', property: 'scaleY', keyframes: [{ frame: 0, value: 0.96, ease: 'easeInOut' }, { frame: 60, value: 1.0, ease: 'easeInOut' }, { frame: 120, value: 0.96 }] },
           ],
         },
         Excited: {
@@ -284,9 +299,9 @@ export const RMX_PRESETS: PresetMeta[] = [
           fps: 60,
           loop: 'loop',
           tracks: [
-            { target: 'orb', property: 'scaleX', keyframes: [{ frame: 0, value: 1.12, ease: 'easeInOut' }, { frame: 30, value: 1.24, ease: 'easeInOut' }, { frame: 60, value: 1.12 }] },
-            { target: 'orb', property: 'scaleY', keyframes: [{ frame: 0, value: 1.18, ease: 'easeInOut' }, { frame: 30, value: 1.02, ease: 'easeInOut' }, { frame: 60, value: 1.18 }] },
-            { target: 'orb', property: 'y', keyframes: [{ frame: 0, value: 160, ease: 'easeInOut' }, { frame: 30, value: 132, ease: 'easeInOut' }, { frame: 60, value: 160 }] },
+            { target: 'mascot', property: 'scaleX', keyframes: [{ frame: 0, value: 1.04, ease: 'easeInOut' }, { frame: 30, value: 1.12, ease: 'easeInOut' }, { frame: 60, value: 1.04 }] },
+            { target: 'mascot', property: 'scaleY', keyframes: [{ frame: 0, value: 1.08, ease: 'easeInOut' }, { frame: 30, value: 0.98, ease: 'easeInOut' }, { frame: 60, value: 1.08 }] },
+            { target: 'mascot', property: 'y', keyframes: [{ frame: 0, value: 166, ease: 'easeInOut' }, { frame: 30, value: 132, ease: 'easeInOut' }, { frame: 60, value: 166 }] },
           ],
         },
       },
@@ -316,17 +331,17 @@ export const RMX_PRESETS: PresetMeta[] = [
   },
   {
     id: 'flame',
-    title: 'Streak Flame + Sparks',
+    title: 'Streak Flame Mascot',
     category: 'Mascot',
-    description: 'Layered Bézier vector flame with built-in zero-dep particle emitter.',
-    tags: ['Particles', 'Path', 'Loop'],
+    description: 'High-energy streak mascot paired with live golden rising ember particles.',
+    tags: ['Particles', 'Mascot', 'Loop'],
     scene: {
       rmx: '1.0',
-      artboard: { name: 'StreakFlame', width: 320, height: 320, defaultStateMachine: 'FlameSM' },
+      artboard: { name: 'StreakMascot', width: 320, height: 320, defaultStateMachine: 'FlameSM' },
       nodes: [
-        { id: 'sparks', type: 'emitter', x: 160, y: 120, rate: 10, speed: 60, spread: 1.5, gravity: -20, life: 1.2, colors: ['#FFFFD54F', '#FFFF9600', '#FFFF5722'] },
-        { id: 'outer_flame', type: 'path', x: 160, y: 244, d: 'M 0 -176 C 28 -132 72 -96 72 -56 C 72 -12 38 0 0 0 C -38 0 -72 -12 -72 -56 C -72 -96 -28 -132 0 -176 Z', fill: '#FFFF9600' },
-        { id: 'inner_tongue', type: 'path', x: 160, y: 234, d: 'M 0 -102 C 16 -74 38 -56 38 -32 C 38 -8 20 0 0 0 C -20 0 -38 -8 -38 -32 C -38 -56 -16 -74 0 -102 Z', fill: '#FFFFF9C4' },
+        { id: 'sparks', type: 'emitter', x: 160, y: 128, rate: 12, speed: 65, spread: 1.5, gravity: -20, life: 1.2, colors: ['#FFFFD54F', '#FFFF9600', '#FFFF5722'] },
+        { id: 'shadow', type: 'ellipse', x: 160, y: 266, width: 126, height: 20, fill: '#40000000' },
+        { id: 'mascot', type: 'image', src: '/mascots/flame.webp', x: 160, y: 166, width: 196, height: 196 },
       ],
       animations: {
         Burn: {
@@ -334,8 +349,8 @@ export const RMX_PRESETS: PresetMeta[] = [
           fps: 60,
           loop: 'loop',
           tracks: [
-            { target: 'outer_flame', property: 'scaleY', keyframes: [{ frame: 0, value: 1, ease: 'easeInOut' }, { frame: 45, value: 1.08, ease: 'easeInOut' }, { frame: 90, value: 1 }] },
-            { target: 'inner_tongue', property: 'scaleX', keyframes: [{ frame: 0, value: 1, ease: 'easeInOut' }, { frame: 45, value: 0.92, ease: 'easeInOut' }, { frame: 90, value: 1 }] },
+            { target: 'mascot', property: 'scaleY', keyframes: [{ frame: 0, value: 1, ease: 'easeInOut' }, { frame: 45, value: 1.05, ease: 'easeInOut' }, { frame: 90, value: 1 }] },
+            { target: 'mascot', property: 'y', keyframes: [{ frame: 0, value: 166, ease: 'easeInOut' }, { frame: 45, value: 156, ease: 'easeInOut' }, { frame: 90, value: 166 }] },
           ],
         },
       },
