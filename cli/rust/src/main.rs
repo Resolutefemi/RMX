@@ -716,10 +716,10 @@ fn main() -> ExitCode {
                 })
         }
         "info" => cmd_info(&target),
-        "diff" => {
-            let other = args.get(2).map(PathBuf::from).ok_or("Usage: rmx diff <sceneA> <sceneB>")?;
-            cmd_diff(&target, &other)
-        }
+        "diff" => match args.get(2).map(PathBuf::from) {
+            Some(other) => cmd_diff(&target, &other),
+            None => Err("Usage: rmx diff <sceneA> <sceneB>".to_string()),
+        },
         "studio" => {
             let port: u16 = flag_val(&args, "--port").and_then(|s| s.parse().ok()).unwrap_or(4173);
             let dir = args.get(1).filter(|s| !s.starts_with("--")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
