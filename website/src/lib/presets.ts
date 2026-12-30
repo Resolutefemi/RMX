@@ -46,6 +46,7 @@ export interface RmxNode {
   fill?: string | { type: 'linear' | 'radial'; x1?: number; y1?: number; x2?: number; y2?: number; r?: number; stops: [number, string][] };
   stroke?: { paint: string; width?: number; cap?: CanvasLineCap };
   asset?: string;
+  src?: string;
   children?: RmxNode[];
 }
 

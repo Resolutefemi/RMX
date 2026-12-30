@@ -126,6 +126,18 @@ export function RmxPlayer({
     >();
     const spawnAcc = new Map<string, number>();
     const springs = new Map<string, { x: number; y: number; vx: number; vy: number }>();
+    const imageCache = new Map<string, HTMLImageElement>();
+    const preloadSprites = (ns: RmxNode[] = []) => {
+      for (const n of ns) {
+        if (n.type === 'image' && n.src && !imageCache.has(n.src)) {
+          const im = new Image();
+          im.src = n.src;
+          imageCache.set(n.src, im);
+        }
+        if (n.children) preloadSprites(n.children);
+      }
+    };
+    preloadSprites(scene.nodes);
     let lastTs = performance.now();
     let raf = 0;
 
@@ -220,6 +232,13 @@ export function RmxPlayer({
           ctx.strokeStyle = toCssColor(node.stroke.paint);
           ctx.lineWidth = node.stroke.width ?? 2;
           ctx.stroke(p);
+        }
+      } else if (node.type === 'image' && node.src) {
+        const im = imageCache.get(node.src);
+        if (im && im.complete && im.naturalWidth > 0) {
+          const iw = w || im.naturalWidth;
+          const ih = h || im.naturalHeight;
+          ctx.drawImage(im, -iw / 2, -ih / 2, iw, ih);
         }
       } else if (node.type === 'rect' || node.type === 'ellipse') {
         ctx.beginPath();

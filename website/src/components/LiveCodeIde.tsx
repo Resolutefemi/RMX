@@ -6,7 +6,7 @@ import { compileRmxScript, RMXSCRIPT_SAMPLES } from '@/lib/rmxscript';
 
 const TABS = [
   { id: 'orbit', file: 'bounce.rmxs', img: '/mascots/excited-jump.webp', label: 'Mascot Hop' },
-  { id: 'tracker', file: 'tracker.rmxs', img: '/mascots/thinking.webp', label: 'Quiz Thinking' },
+  { id: 'tracker', file: 'switch3d.rmxs', img: '/mascots/rmx-keyframe-button.jpg', label: '3D Keyframe Switch' },
   { id: 'flame', file: 'streak.rmxs', img: '/mascots/flame.webp', label: 'Streak Flame' },
 ] as const;
 

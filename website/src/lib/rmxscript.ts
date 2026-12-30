@@ -10,66 +10,65 @@ export interface CompileResult {
 export const RMXSCRIPT_SAMPLES: Record<string, { label: string; code: string }> = {
   orbit: {
     label: 'bounce.rmxs',
-    code: `// RMXScript v0.1 — compiles to .rmx.json & .rmxb
-scene BounceOrb 320x320
+    code: `// RMXScript v0.2 — real mascot & sprite animation
+scene MascotBounce 320x320
 
-shadow = ellipse(160, 260, 120, 24, "#33000000")
-orb = ellipse(160, 160, 128, 128, "#FF3084FF")
-core = ellipse(160, 148, 64, 64, "#66FFFFFF")
-sparks = emitter(160, 110, 8, 55, "#FFFFD54F")
+shadow = ellipse(160, 266, 128, 22, "#40000000")
+sparks = emitter(160, 120, 10, 62, "#FFFFD54F")
+mascot = sprite(160, 166, 178, 178, "/mascots/excited-jump.webp")
 
 state idle {
-  orb.y = wave(160, 16, 1)
-  orb.scaleX = wave(1.0, 0.06, 1)
-  orb.scaleY = wave(1.0, -0.06, 1)
+  mascot.y = wave(166, 14, 1)
+  mascot.scaleX = wave(1.0, 0.04, 1)
+  mascot.scaleY = wave(1.0, -0.04, 1)
   shadow.scaleX = wave(1.0, 0.14, 1)
 }
 
 state excited {
-  orb.y = wave(148, 34, 2)
-  orb.scaleX = wave(1.08, 0.14, 2)
-  orb.scaleY = wave(0.96, -0.14, 2)
-  shadow.scaleX = wave(0.9, 0.25, 2)
+  mascot.y = wave(150, 32, 2)
+  mascot.scaleX = wave(1.06, 0.12, 2)
+  mascot.scaleY = wave(0.96, -0.12, 2)
+  shadow.scaleX = wave(0.9, 0.24, 2)
 }
 
 on tap -> state excited
 `,
   },
   tracker: {
-    label: 'tracker.rmxs',
-    code: `// Interactive pointer-follow face in RMXScript
-scene AgentFace 320x320
+    label: 'switch3d.rmxs',
+    code: `// 3D Mechanical Keyframe Switch in RMXScript
+scene KeyframeSwitch 320x320
 
-head = ellipse(160, 160, 220, 220, "#FF2563EB")
-eye_l = ellipse(116, 144, 54, 54, "#FFFFFFFF")
-eye_r = ellipse(204, 144, 54, 54, "#FFFFFFFF")
-pupil_l = ellipse(116, 144, 24, 24, "#FF0F172A")
-pupil_r = ellipse(204, 144, 24, 24, "#FF0F172A")
-mouth = rect(160, 214, 52, 12, "#AAFFFFFF")
-
-follow pupil_l anchor(116, 144) max(12)
-follow pupil_r anchor(204, 144) max(12)
+btn = sprite(160, 160, 220, 220, "/mascots/rmx-keyframe-button.jpg")
 
 state idle {
-  head.scaleY = wave(1.0, 0.02, 1)
-  mouth.scaleX = wave(1.0, 0.12, 1)
+  btn.y = wave(160, 8, 1)
+  btn.scaleX = wave(1.0, 0.02, 1)
+  btn.scaleY = wave(1.0, 0.02, 1)
 }
+
+state pressed {
+  btn.y = wave(170, 12, 2)
+  btn.scaleX = wave(0.94, 0.06, 2)
+  btn.scaleY = wave(0.94, 0.06, 2)
+}
+
+on tap -> state pressed
 `,
   },
   flame: {
     label: 'streak.rmxs',
-    code: `// Streak flame & particle burst
-scene StreakBadge 320x320
+    code: `// Streak mascot & rising ember burst
+scene StreakMascot 320x320
 
-bg = rect(160, 160, 230, 230, "#FF111111")
-embers = emitter(160, 150, 12, 70, "#FFFF9600")
-outer = ellipse(160, 190, 96, 126, "#FFFF6B00")
-inner = ellipse(160, 200, 52, 74, "#FFFFF59D")
+shadow = ellipse(160, 266, 124, 20, "#40000000")
+embers = emitter(160, 140, 14, 72, "#FFFF9600")
+mascot = sprite(160, 168, 184, 184, "/mascots/flame.webp")
 
 state burn {
-  outer.scaleY = wave(1.0, 0.1, 2)
-  outer.scaleX = wave(1.0, -0.06, 2)
-  inner.scaleY = wave(1.0, 0.14, 2)
+  mascot.y = wave(168, 10, 2)
+  mascot.scaleY = wave(1.0, 0.05, 2)
+  mascot.scaleX = wave(1.0, -0.04, 2)
 }
 `,
   },
@@ -190,6 +189,28 @@ export function compileRmxScript(source: string): CompileResult {
         continue;
       }
       errors.push(`Line ${lineNo}: Unsupported expression '${expr}'. Try wave(base, amp, cycles) or a number.`);
+      continue;
+    }
+
+    // node = sprite(x, y, w, h, "/path/to/img.webp")
+    const spriteMatch = line.match(/^(\w+)\s*=\s*sprite\(([^)]+)\)$/);
+    if (spriteMatch) {
+      const [, id, rawArgs] = spriteMatch;
+      const parts = rawArgs.split(',').map((s) => s.trim().replace(/^["']|["']$/g, ''));
+      if (parts.length < 5) {
+        errors.push(`Line ${lineNo}: sprite(x, y, w, h, "/src") expects 5 arguments.`);
+        continue;
+      }
+      nodeIds.add(id);
+      nodes.push({
+        id,
+        type: 'image',
+        x: Number(parts[0]) || 160,
+        y: Number(parts[1]) || 160,
+        width: Number(parts[2]) || 160,
+        height: Number(parts[3]) || 160,
+        src: parts[4],
+      });
       continue;
     }
 
