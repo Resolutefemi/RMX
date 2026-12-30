@@ -302,9 +302,9 @@ export default function HomePage() {
           </div>
 
           {/* 3 Prismatic Install Cards */}
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            <PrismCopyCard label="BUILD RUST CLI" command="cargo build --release --manifest-path cli/rust/Cargo.toml" />
-            <PrismCopyCard label="VERIFY & COMPILE" command="rmx verify examples/blend_mood && rmx build examples/blend_mood" />
+          <div className="mt-10 grid min-w-0 gap-4 md:grid-cols-3">
+            <PrismCopyCard label="BUILD RUST CLI" command="cargo build --release" />
+            <PrismCopyCard label="VERIFY & COMPILE" command="rmx build examples/blend_mood" />
             <PrismCopyCard label="LAUNCH LOCAL STUDIO" command="rmx studio . --port 4173" />
           </div>
         </div>

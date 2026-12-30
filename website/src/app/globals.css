@@ -17,6 +17,11 @@
     overflow-x: hidden;
   }
 
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  }
+
   body {
     background: #000000;
     color: rgba(255, 255, 255, 0.85);
