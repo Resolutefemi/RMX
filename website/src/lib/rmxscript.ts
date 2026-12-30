@@ -306,3 +306,72 @@ export function compileRmxScript(source: string): CompileResult {
     compileMs: Number((t1 - t0).toFixed(2)),
   };
 }
+
+export function generateRmxScriptFromPrompt(prompt: string): string {
+  const p = prompt.toLowerCase();
+  const isRed = p.includes('red') || p.includes('angry') || p.includes('fire');
+  const isGreen = p.includes('green') || p.includes('mint') || p.includes('success');
+  const isGold = p.includes('gold') || p.includes('yellow') || p.includes('trophy') || p.includes('star');
+  const isSquare = p.includes('square') || p.includes('rect') || p.includes('button') || p.includes('card') || p.includes('badge');
+  const hasSparks = p.includes('spark') || p.includes('particle') || p.includes('confetti') || p.includes('fire') || p.includes('celebrat');
+  const hasEyes = p.includes('eye') || p.includes('face') || p.includes('track') || p.includes('mascot') || p.includes('look');
+  const isFast = p.includes('fast') || p.includes('excited') || p.includes('energy') || p.includes('jump') || p.includes('hop');
+  const isCalm = p.includes('calm') || p.includes('slow') || p.includes('sleep') || p.includes('breath');
+
+  const mainColor = isRed ? '#FFFF483C' : isGreen ? '#FF22C55E' : isGold ? '#FFFACC15' : '#FF3084FF';
+  const sparkColor = isGold ? '#FFFFF59D' : isRed ? '#FFFF9600' : '#FF71FF19';
+  const shape = isSquare ? 'rect' : 'ellipse';
+  const freq = isFast ? 2 : isCalm ? 1 : 1;
+  const amp = isFast ? 28 : isCalm ? 8 : 16;
+
+  const lines: string[] = [
+    `// Generated from prompt: "${prompt.trim()}"`,
+    `scene PromptScene 320x320`,
+    '',
+    `shadow = ellipse(160, 266, 128, 22, "#33000000")`,
+    `hero = ${shape}(160, 164, 152, 152, "${mainColor}")`,
+  ];
+
+  if (hasEyes) {
+    lines.push(
+      `eye_l = ellipse(130, 150, 38, 38, "#FFFFFFFF")`,
+      `eye_r = ellipse(190, 150, 38, 38, "#FFFFFFFF")`,
+      `pupil_l = ellipse(130, 150, 16, 16, "#FF0F172A")`,
+      `pupil_r = ellipse(190, 150, 16, 16, "#FF0F172A")`,
+    );
+  } else {
+    lines.push(`core = ${shape}(160, 152, 72, 72, "#55FFFFFF")`);
+  }
+
+  if (hasSparks) {
+    lines.push(`sparks = emitter(160, 118, 12, 68, "${sparkColor}")`);
+  }
+
+  lines.push('');
+  if (hasEyes) {
+    lines.push(
+      `follow pupil_l anchor(130, 150) max(9)`,
+      `follow pupil_r anchor(190, 150) max(9)`,
+      '',
+    );
+  }
+
+  lines.push(
+    `state idle {`,
+    `  hero.y = wave(164, ${amp}, ${freq})`,
+    `  hero.scaleX = wave(1.0, ${isFast ? 0.1 : 0.05}, ${freq})`,
+    `  hero.scaleY = wave(1.0, ${isFast ? -0.1 : -0.05}, ${freq})`,
+    `  shadow.scaleX = wave(1.0, 0.15, ${freq})`,
+    `}`,
+    '',
+    `state tap {`,
+    `  hero.y = wave(144, 34, 2)`,
+    `  hero.scaleX = wave(1.08, 0.14, 2)`,
+    `  hero.scaleY = wave(0.95, -0.14, 2)`,
+    `}`,
+    '',
+    `on tap -> state tap`,
+  );
+
+  return lines.join('\n') + '\n';
+}

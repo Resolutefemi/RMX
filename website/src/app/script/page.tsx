@@ -3,15 +3,22 @@
 import { useMemo, useState } from 'react';
 import { Download, RotateCcw, Sparkles } from 'lucide-react';
 import { RmxPlayer } from '@/components/RmxPlayer';
-import { compileRmxScript, RMXSCRIPT_SAMPLES } from '@/lib/rmxscript';
+import { compileRmxScript, generateRmxScriptFromPrompt, RMXSCRIPT_SAMPLES } from '@/lib/rmxscript';
 
 export default function RmxScriptPage() {
   const [sampleKey, setSampleKey] = useState<string>('orbit');
   const [code, setCode] = useState<string>(RMXSCRIPT_SAMPLES.orbit.code);
   const [rightTab, setRightTab] = useState<'preview' | 'json'>('preview');
   const [tapCount, setTapCount] = useState(0);
+  const [prompt, setPrompt] = useState('');
 
   const result = useMemo(() => compileRmxScript(code), [code]);
+
+  const handleGenerate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prompt.trim()) return;
+    setCode(generateRmxScriptFromPrompt(prompt));
+  };
 
   const loadSample = (k: string) => {
     setSampleKey(k);
@@ -63,8 +70,24 @@ export default function RmxScriptPage() {
           </div>
         </div>
 
+        {/* Prompt -> RMXScript Generator Bar */}
+        <form onSubmit={handleGenerate} className="mt-8 flex flex-col gap-2 sm:flex-row">
+          <div className="prism-border flex-1">
+            <input
+              type="text"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder='Try: "happy blue mascot face with eye tracking and gold sparks"'
+              className="prism-inner h-10 w-full px-3.5 font-mono text-xs text-white placeholder:text-white/40 outline-none"
+            />
+          </div>
+          <button type="submit" className="rn-btn-primary h-10 shrink-0">
+            <Sparkles className="h-3.5 w-3.5" /> GENERATE .RMXS
+          </button>
+        </form>
+
         {/* IDE Window */}
-        <div className="mt-10 overflow-hidden rounded-[6px] border border-white/12 bg-[#0a0a0a]">
+        <div className="mt-4 overflow-hidden rounded-[6px] border border-white/12 bg-[#0a0a0a]">
           {/* Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#121212] px-3 py-2">
             <div className="flex flex-wrap gap-1.5">

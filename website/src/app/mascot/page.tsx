@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Download, Sparkles, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, Mic, MicOff, Sparkles, Upload } from 'lucide-react';
 
 interface ExprDef {
   id: string;
@@ -136,7 +136,49 @@ export default function MascotLabPage() {
   const [mascotName, setMascotName] = useState<string>('RenanceMascot');
   const [activeExpr, setActiveExpr] = useState<ExprDef>(EXPRESSIONS[0]);
   const [activeVariant, setActiveVariant] = useState(VARIANTS[0]);
+  const [voiceLevel, setVoiceLevel] = useState<number>(0);
+  const [micActive, setMicActive] = useState<boolean>(false);
+  const micRef = useRef<{ stream: MediaStream; ctx: AudioContext; raf: number } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const stopMic = () => {
+    if (micRef.current) {
+      cancelAnimationFrame(micRef.current.raf);
+      micRef.current.stream.getTracks().forEach((t) => t.stop());
+      micRef.current.ctx.close().catch(() => {});
+      micRef.current = null;
+    }
+    setMicActive(false);
+    setVoiceLevel(0);
+  };
+
+  const toggleMic = async () => {
+    if (micActive) {
+      stopMic();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const loop = () => {
+        analyser.getByteFrequencyData(data);
+        const avg = data.reduce((a, b) => a + b, 0) / data.length;
+        setVoiceLevel(Math.min(1, avg / 90));
+        if (micRef.current) micRef.current.raf = requestAnimationFrame(loop);
+      };
+      micRef.current = { stream, ctx, raf: requestAnimationFrame(loop) };
+      setMicActive(true);
+    } catch {
+      setMicActive(false);
+    }
+  };
+
+  useEffect(() => () => stopMic(), []);
 
   const onUpload = (file: File) => {
     const reader = new FileReader();
@@ -204,10 +246,22 @@ export default function MascotLabPage() {
                 {activeExpr.badge} {activeExpr.label}
               </span>
               <div className="relative flex h-64 w-64 items-center justify-center">
+                {voiceLevel > 0.05 && (
+                  <div
+                    className="pointer-events-none absolute inset-4 rounded-full border-2 border-[#3084FF] transition-transform duration-75"
+                    style={{
+                      transform: `scale(${1 + voiceLevel * 0.28})`,
+                      opacity: Math.min(0.85, voiceLevel),
+                    }}
+                  />
+                )}
                 <img
                   src={imgSrc}
                   alt={mascotName}
-                  style={{ filter: activeVariant.filter }}
+                  style={{
+                    filter: activeVariant.filter,
+                    transform: voiceLevel > 0.04 ? `scale(${1 + voiceLevel * 0.08}, ${1 + voiceLevel * 0.14}) translateY(${-voiceLevel * 8}px)` : undefined,
+                  }}
                   className={`h-52 w-52 object-contain transition-all duration-300 ${
                     activeExpr.id === 'thinking'
                       ? '-rotate-6'
@@ -232,6 +286,38 @@ export default function MascotLabPage() {
                 </div>
                 <p className="mt-1 text-xs text-white/55">{activeExpr.motionDesc}</p>
               </div>
+            </div>
+
+            {/* Voice Lip-Sync Control */}
+            <div className="mt-5 rounded-[4px] border border-white/12 bg-[#0e0e0e] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/60">
+                  LIVE VOICE LIP-SYNC
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleMic}
+                  className={`inline-flex items-center gap-1 rounded-[3px] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] ${
+                    micActive ? 'bg-[#ff483c] text-white' : 'bg-white text-black'
+                  }`}
+                >
+                  {micActive ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                  {micActive ? 'STOP MIC' : 'ENABLE MIC'}
+                </button>
+              </div>
+              <label className="mt-2.5 flex items-center gap-2 font-mono text-[10px] text-white/50">
+                <span>TEST LEVEL</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={voiceLevel}
+                  onChange={(e) => setVoiceLevel(Number(e.target.value))}
+                  className="flex-1 accent-[#3084FF]"
+                />
+                <span className="w-8 text-right text-white/80">{voiceLevel.toFixed(2)}</span>
+              </label>
             </div>
 
             {/* Variants Bar */}
