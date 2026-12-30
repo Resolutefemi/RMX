@@ -64,7 +64,31 @@ function StudioInner() {
   const [redoStack, setRedoStack] = useState<RmxScene[]>([]);
   const [selectedAnimOverride, setSelectedAnimOverride] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [themeColor, setThemeColor] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const THEME_SWATCHES = [
+    { label: 'Default', hex: null },
+    { label: 'Blue', hex: '#FF3084FF' },
+    { label: 'Emerald', hex: '#FF10B981' },
+    { label: 'Amber', hex: '#FFFFA41C' },
+    { label: 'Crimson', hex: '#FFFF483C' },
+    { label: 'Mono', hex: '#FFE2E8F0' },
+  ];
+
+  const displayScene = useMemo(() => {
+    if (!themeColor) return scene;
+    const tint = (nodes: RmxNode[]): RmxNode[] =>
+      nodes.map((n, idx) => ({
+        ...n,
+        fill:
+          idx === 0 && typeof n.fill === 'string' && n.fill !== '#00000000'
+            ? themeColor
+            : n.fill,
+        children: n.children ? tint(n.children) : undefined,
+      }));
+    return { ...scene, nodes: tint(scene.nodes) };
+  }, [scene, themeColor]);
 
   useEffect(() => {
     const p = getPreset(searchParams.get('preset'));
@@ -497,7 +521,7 @@ function StudioInner() {
 
           <div className="rounded-2xl border border-rmx-border bg-[#0b101b] p-5 shadow-2xl shadow-black/60">
             <RmxPlayer
-              scene={scene}
+              scene={displayScene}
               width={320}
               height={320}
               inputs={numInputs}
@@ -544,6 +568,26 @@ function StudioInner() {
               </span>
             </div>
 
+            {/* Theme Token Switcher */}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
+                Theme Token
+              </span>
+              <div className="flex items-center gap-1.5">
+                {THEME_SWATCHES.map((sw) => (
+                  <button
+                    key={sw.label}
+                    type="button"
+                    title={sw.label}
+                    onClick={() => setThemeColor(sw.hex)}
+                    className={`h-4 w-4 rounded-full border transition ${
+                      themeColor === sw.hex ? 'scale-125 border-white' : 'border-white/25 hover:scale-110'
+                    }`}
+                    style={{ background: sw.hex ? `#${sw.hex.slice(3)}` : 'transparent' }}
+                  />
+                ))}
+              </div>
+            </div>
             {/* Track Lanes with #3084FF keyframe diamonds */}
             {animKeys.length > 0 && (
               <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">

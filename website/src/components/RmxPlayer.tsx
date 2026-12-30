@@ -8,6 +8,7 @@ export interface RmxPlayerProps {
   inputs?: Record<string, number | boolean>;
   triggers?: Record<string, number>;
   data?: Record<string, string | number>;
+  theme?: Record<string, string>;
   width?: number;
   height?: number;
   className?: string;
@@ -63,6 +64,7 @@ export function RmxPlayer({
   inputs = {},
   triggers = {},
   data = {},
+  theme = {},
   width,
   height,
   className = '',
@@ -77,6 +79,7 @@ export function RmxPlayer({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const inputsRef = useRef(inputs);
   const dataRef = useRef(data);
+  const themeRef = useRef(theme);
   const playingRef = useRef(playing);
   const scrubRef = useRef(scrubFrame);
   const selectedRef = useRef(selectedId);
@@ -88,6 +91,7 @@ export function RmxPlayer({
 
   inputsRef.current = inputs;
   dataRef.current = data;
+  themeRef.current = theme;
   playingRef.current = playing;
   scrubRef.current = scrubFrame;
   selectedRef.current = selectedId;
@@ -221,7 +225,8 @@ export function RmxPlayer({
         if (node.type === 'ellipse') ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
         else ctx.roundRect(-w / 2, -h / 2, w, h, node.cornerRadius ?? 0);
         if (typeof node.fill === 'string') {
-          ctx.fillStyle = toCssColor(node.fill);
+          const resolved = node.fill.startsWith('$') ? (themeRef.current[node.fill] ?? node.fill) : node.fill;
+          ctx.fillStyle = toCssColor(resolved);
           ctx.fill();
         }
         if (node.stroke) {
