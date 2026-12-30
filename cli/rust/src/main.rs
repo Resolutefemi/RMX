@@ -598,6 +598,35 @@ fn cmd_studio(root: &Path, port: u16) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_diff(a_path: &Path, b_path: &Path) -> Result<(), String> {
+    let (sa, _, _) = load_scene(a_path)?;
+    let (sb, _, _) = load_scene(b_path)?;
+
+    let mut nodes_a = HashSet::new();
+    let mut nodes_b = HashSet::new();
+    let mut dummy_err = Vec::new();
+    let empty_assets = BTreeMap::new();
+    collect_nodes(&sa.nodes, &mut nodes_a, &empty_assets, &mut dummy_err);
+    collect_nodes(&sb.nodes, &mut nodes_b, &empty_assets, &mut dummy_err);
+
+    let added_nodes: Vec<_> = nodes_b.difference(&nodes_a).cloned().collect();
+    let removed_nodes: Vec<_> = nodes_a.difference(&nodes_b).cloned().collect();
+    let added_anims: Vec<_> = sb.animations.keys().filter(|k| !sa.animations.contains_key(*k)).cloned().collect();
+    let removed_anims: Vec<_> = sa.animations.keys().filter(|k| !sb.animations.contains_key(*k)).cloned().collect();
+
+    println!("{}", serde_json::to_string_pretty(&json!({
+        "from": a_path.display().to_string(),
+        "to": b_path.display().to_string(),
+        "artboardChanged": sa.artboard.width != sb.artboard.width || sa.artboard.height != sb.artboard.height,
+        "addedNodes": added_nodes,
+        "removedNodes": removed_nodes,
+        "addedAnimations": added_anims,
+        "removedAnimations": removed_anims,
+        "constraintDelta": sb.constraints.len() as isize - sa.constraints.len() as isize,
+    })).unwrap());
+    Ok(())
+}
+
 fn cmd_info(target: &Path) -> Result<(), String> {
     let bytes = fs::read(target).map_err(|e| format!("Failed to read {}: {e}", target.display()))?;
     if bytes.len() < 12 || &bytes[0..4] != MAGIC {
@@ -687,6 +716,10 @@ fn main() -> ExitCode {
                 })
         }
         "info" => cmd_info(&target),
+        "diff" => {
+            let other = args.get(2).map(PathBuf::from).ok_or("Usage: rmx diff <sceneA> <sceneB>")?;
+            cmd_diff(&target, &other)
+        }
         "studio" => {
             let port: u16 = flag_val(&args, "--port").and_then(|s| s.parse().ok()).unwrap_or(4173);
             let dir = args.get(1).filter(|s| !s.starts_with("--")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));

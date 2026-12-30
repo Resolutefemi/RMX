@@ -51,6 +51,7 @@ jobs:
           ./cli/rust/target/release/rmx verify build/test.rmx.json
           ./cli/rust/target/release/rmx compile examples/mascot_bounce.rmxs --out build/mascot_bounce.rmx.json
           ./cli/rust/target/release/rmx verify build/mascot_bounce.rmx.json
+          ./cli/rust/target/release/rmx diff examples/renance_keycap examples/blend_mood
 
   flutter-runtime:
     name: Flutter Runtime (pure Dart analyze)
