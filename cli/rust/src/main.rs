@@ -79,7 +79,8 @@ fn collect_nodes(nodes: &[Value], ids: &mut HashSet<String>, assets: &BTreeMap<S
         }
         if ntype == "image" {
             let asset_ref = n.get("asset").and_then(|v| v.as_str()).unwrap_or("");
-            if !assets.contains_key(asset_ref) {
+            let src_ref = n.get("src").and_then(|v| v.as_str()).unwrap_or("");
+            if src_ref.is_empty() && !assets.contains_key(asset_ref) {
                 errors.push(format!("Image node references unknown asset '{asset_ref}'."));
             }
         }
