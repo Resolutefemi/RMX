@@ -29,6 +29,7 @@ jobs:
             $RMX verify examples/$ex
             $RMX inspect examples/$ex
             $RMX build examples/$ex --out build/$ex.rmxb
+            $RMX info build/$ex.rmxb
             $RMX codegen examples/$ex --lang dart --out build/${ex}_controller.dart
             $RMX codegen examples/$ex --lang ts --out build/${ex}_types.ts
           done

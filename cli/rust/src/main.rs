@@ -1,5 +1,6 @@
 mod rmxscript;
 
+use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use flate2::Compression;
 use serde::{Deserialize, Serialize};
@@ -655,6 +656,34 @@ fn main() -> ExitCode {
                     println!("Compiled {} -> {}", target.display(), out.display());
                     Ok(())
                 })
+        }
+        "info" => {
+            let bytes = fs::read(&target).map_err(|e| format!("Failed to read {}: {e}", target.display()))?;
+            if bytes.len() < 12 || &bytes[0..4] != MAGIC {
+                return Err("Not a valid .rmxb file (bad magic header).".to_string());
+            }
+            let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+            let manifest_len = u32::from_le_bytes([bytes[6], bytes[7], bytes[8], bytes[9]]) as usize;
+            if 10 + manifest_len + 2 > bytes.len() {
+                return Err("Truncated .rmxb manifest.".to_string());
+            }
+            let mut dec = ZlibDecoder::new(&bytes[10..10 + manifest_len]);
+            let mut json_bytes = Vec::new();
+            dec.read_to_end(&mut json_bytes).map_err(|e| format!("Corrupt zlib manifest: {e}"))?;
+            let val: Value = serde_json::from_slice(&json_bytes).map_err(|e| e.to_string())?;
+            let asset_off = 10 + manifest_len;
+            let asset_count = u16::from_le_bytes([bytes[asset_off], bytes[asset_off + 1]]);
+            println!("{}", serde_json::to_string_pretty(&json!({
+                "file": target.display().to_string(),
+                "sizeBytes": bytes.len(),
+                "formatVersion": version,
+                "compressedManifestBytes": manifest_len,
+                "embeddedAssets": asset_count,
+                "artboard": val["artboard"],
+                "animations": val["animations"].as_object().map(|m| m.keys().collect::<Vec<_>>()).unwrap_or_default(),
+                "stateMachines": val["stateMachines"].as_object().map(|m| m.keys().collect::<Vec<_>>()).unwrap_or_default()
+            })).unwrap());
+            Ok(())
         }
         "studio" => {
             let port: u16 = flag_val(&args, "--port").and_then(|s| s.parse().ok()).unwrap_or(4173);
