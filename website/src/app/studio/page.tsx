@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { RmxPlayer } from '@/components/RmxPlayer';
 import { StateGraph } from '@/components/StateGraph';
+import { EasingGraph, type EaseMode } from '@/components/EasingGraph';
 import { RMX_PRESETS, getPreset, type RmxNode, type RmxScene } from '@/lib/presets';
 
 function flattenNodes(nodes: RmxNode[] = [], depth = 0): Array<{ node: RmxNode; depth: number }> {
@@ -66,6 +67,8 @@ function StudioInner() {
   const [selectedAnimOverride, setSelectedAnimOverride] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [themeColor, setThemeColor] = useState<string | null>(null);
+  const [easeMode, setEaseMode] = useState<EaseMode>('easeInOut');
+  const [zoom, setZoom] = useState<number>(1);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const THEME_SWATCHES = [
@@ -273,9 +276,11 @@ function StudioInner() {
         anim.tracks.push(tr);
       }
       const existing = tr.keyframes.find((k) => k.frame === f);
-      if (existing) existing.value = val;
-      else {
-        tr.keyframes.push({ frame: f, value: val, ease: 'easeInOut' });
+      if (existing) {
+        existing.value = val;
+        existing.ease = easeMode;
+      } else {
+        tr.keyframes.push({ frame: f, value: val, ease: easeMode });
         tr.keyframes.sort((a, b) => a.frame - b.frame);
       }
     }
@@ -534,21 +539,46 @@ function StudioInner() {
             </button>
           </div>
 
-          <div className="flex w-full max-w-[340px] items-center justify-center rounded-[6px] border border-white/12 bg-[#090909] p-3 shadow-2xl shadow-black">
-            <RmxPlayer
-              scene={displayScene}
-              width={320}
-              height={320}
-              inputs={numInputs}
-              triggers={triggers}
-              playing={playing}
-              scrubFrame={scrubValue}
-              selectedId={selectedId}
-              dragMode={dragMode}
-              onFrameChange={handleFrameChange}
-              onNodeMove={handleNodeMove}
-              className={`h-auto w-full max-w-[300px] ${dragMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
-            />
+          <div className="flex w-full max-w-[340px] items-center justify-center overflow-hidden rounded-[6px] border border-white/12 bg-[#090909] p-3 shadow-2xl shadow-black">
+            <div style={{ transform: `scale(${zoom})` }} className="flex w-full justify-center transition-transform duration-150">
+              <RmxPlayer
+                scene={displayScene}
+                width={320}
+                height={320}
+                inputs={numInputs}
+                triggers={triggers}
+                playing={playing}
+                scrubFrame={scrubValue}
+                selectedId={selectedId}
+                dragMode={dragMode}
+                onFrameChange={handleFrameChange}
+                onNodeMove={handleNodeMove}
+                className={`h-auto w-full max-w-[300px] ${dragMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-1 rounded-[4px] border border-white/10 bg-[#0a0a0a] p-0.5 font-mono text-[10px]">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+              className="rounded-[2px] px-2 py-0.5 text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              className="w-12 text-center text-white/80"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))}
+              className="rounded-[2px] px-2 py-0.5 text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              +
+            </button>
           </div>
 
           {/* Timeline Bar */}
@@ -733,6 +763,7 @@ function StudioInner() {
                       />
                     </label>
                   )}
+                  <EasingGraph value={easeMode} onChange={setEaseMode} />
                 </>
               ) : (
                 <p className="text-white/50">Select a node in the scene tree to inspect properties.</p>
