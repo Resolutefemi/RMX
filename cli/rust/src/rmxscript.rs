@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn compiles_valid_rmxscript_with_sprite_and_wave() {
-        let src = r#"
+        let src = r##"
             scene MascotHero 320x320
             shadow = ellipse(160, 266, 128, 22, "#40000000")
             mascot = sprite(160, 166, 180, 180, "/mascots/wave.webp")
@@ -433,7 +433,7 @@ mod tests {
                 mascot.scaleY = pulse(0.95, 1.05, 1)
             }
             on tap -> state idle
-        "#;
+        "##;
         let out = compile_rmxscript(src).expect("should compile");
         assert_eq!(out["artboard"]["name"], "MascotHero");
         assert_eq!(out["nodes"].as_array().unwrap().len(), 2);
