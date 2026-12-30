@@ -19,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { RmxPlayer } from '@/components/RmxPlayer';
+import { StateGraph } from '@/components/StateGraph';
 import { RMX_PRESETS, getPreset, type RmxNode, type RmxScene } from '@/lib/presets';
 
 function flattenNodes(nodes: RmxNode[] = [], depth = 0): Array<{ node: RmxNode; depth: number }> {
@@ -57,7 +58,7 @@ function StudioInner() {
   const [frame, setFrame] = useState(0);
   const [duration, setDuration] = useState(120);
   const [scrubValue, setScrubValue] = useState<number | null>(null);
-  const [rightTab, setRightTab] = useState<'inspector' | 'json'>('inspector');
+  const [rightTab, setRightTab] = useState<'inspector' | 'graph' | 'json'>('inspector');
   const [numInputs, setNumInputs] = useState<Record<string, number>>({ mood: 0.5 });
   const [triggers, setTriggers] = useState<Record<string, number>>({});
   const [history, setHistory] = useState<RmxScene[]>([]);
@@ -156,6 +157,18 @@ function StudioInner() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleUndo, handleRedo]);
+
+  const handleAddState = (name: string) => {
+    const smName = scene.artboard.defaultStateMachine;
+    if (!smName) return;
+    const cloned: RmxScene = JSON.parse(JSON.stringify(scene));
+    const smObj = cloned.stateMachines?.[smName];
+    const layer = smObj?.layers?.[0];
+    if (!layer || layer.states[name]) return;
+    const firstAnim = Object.keys(cloned.animations)[0];
+    layer.states[name] = { animation: firstAnim };
+    commitScene(cloned);
+  };
 
   const handleCopyEmbed = async () => {
     const name = (scene.artboard.name ?? 'scene').toLowerCase();
@@ -651,28 +664,39 @@ function StudioInner() {
 
         {/* Right: Visual Inspector / Live JSON */}
         <aside className="order-3 flex flex-col border-t border-white/10 bg-[#0a0a0a] p-3 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-          <div className="mb-3 grid grid-cols-2 gap-1 rounded-[4px] border border-white/10 bg-black p-1">
+          <div className="mb-3 grid grid-cols-3 gap-1 rounded-[4px] border border-white/10 bg-black p-1">
             <button
               type="button"
               onClick={() => setRightTab('inspector')}
-              className={`rounded-[3px] py-1.5 font-mono text-[11px] uppercase tracking-[0.08em] transition ${
+              className={`rounded-[3px] py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] transition ${
                 rightTab === 'inspector' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:text-white'
               }`}
             >
-              Inspector
+              Inspect
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('graph')}
+              className={`rounded-[3px] py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] transition ${
+                rightTab === 'graph' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:text-white'
+              }`}
+            >
+              Graph
             </button>
             <button
               type="button"
               onClick={() => setRightTab('json')}
-              className={`rounded-[3px] py-1.5 font-mono text-[11px] uppercase tracking-[0.08em] transition ${
+              className={`rounded-[3px] py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] transition ${
                 rightTab === 'json' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:text-white'
               }`}
             >
-              .rmx.json
+              JSON
             </button>
           </div>
 
-          {rightTab === 'inspector' ? (
+          {rightTab === 'graph' ? (
+            <StateGraph scene={scene} onAddState={handleAddState} />
+          ) : rightTab === 'inspector' ? (
             <div className="space-y-3 text-xs">
               {selectedNode ? (
                 <>
