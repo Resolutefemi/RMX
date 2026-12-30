@@ -17,13 +17,13 @@ export function PrismCopyCard({ label, command }: { label: string; command: stri
   };
 
   return (
-    <div className="prism-border">
+    <div className="prism-border w-full min-w-0 max-w-full overflow-hidden">
       <button
         type="button"
         onClick={onCopy}
-        className="prism-inner flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#111111]"
+        className="prism-inner flex w-full min-w-0 items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#111111]"
       >
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">{label}</div>
           <div className="mt-1 truncate font-mono text-[12px] text-white">{command}</div>
         </div>

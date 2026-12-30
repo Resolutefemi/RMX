@@ -10,12 +10,12 @@ const WORKFLOW_STEPS = [
   {
     n: '01',
     title: 'START WITH A PROMPT OR ASSET',
-    body: 'Hand your coding agent a prompt, SVG logo, or PNG mascot. RMX generates clean, schema-valid `.rmx.json`.',
+    body: 'Hand your coding agent a prompt, SVG logo, or PNG mascot. RMX generates clean, schema-valid .rmx.json.',
   },
   {
     n: '02',
     title: 'AUTO-RIG WITH ONE COMMAND',
-    body: '`rmx png2rig` scaffolds breathing loops, tap-hop state machines, and hitboxes automatically.',
+    body: 'rmx png2rig scaffolds breathing loops, tap-hop state machines, and hitboxes automatically.',
   },
   {
     n: '03',
@@ -25,12 +25,12 @@ const WORKFLOW_STEPS = [
   {
     n: '04',
     title: 'VERIFY & DIFF IN GIT',
-    body: 'Plain-text `.rmx.json` diffs cleanly in pull requests while `rmx verify` catches broken targets in CI.',
+    body: 'Plain-text .rmx.json diffs cleanly in pull requests while rmx verify catches broken targets in CI.',
   },
   {
     n: '05',
-    title: 'SHIP ONE `.RMXB` EVERYWHERE',
-    body: 'Compile once into a compact zlib-compressed `.rmxb` bundle and run identically on Flutter and Web.',
+    title: 'SHIP ONE .RMXB EVERYWHERE',
+    body: 'Compile once into a compact zlib-compressed .rmxb bundle and run identically on Flutter and Web.',
   },
 ];
 
@@ -140,8 +140,8 @@ export default function HomePage() {
 
       {/* 3. STICKY HOW IT WORKS (#000000) */}
       <section className="rn-band border-t border-white/10 bg-black">
-        <div className="rn-col grid gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+        <div className="rn-col grid min-w-0 gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="min-w-0 lg:col-span-5">
             <div className="lg:sticky lg:top-24">
               <div className="font-eyebrow text-[12px] font-medium uppercase tracking-[0.06em] text-[#aaaaaa]">
                 HOW IT WORKS
@@ -171,14 +171,14 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="space-y-12 lg:col-span-7">
+          <div className="min-w-0 space-y-10 lg:col-span-7 lg:space-y-12">
             {WORKFLOW_STEPS.map((s) => (
-              <div key={s.n} className="border-t border-white/15 pt-6">
+              <div key={s.n} className="min-w-0 border-t border-white/15 pt-6">
                 <div className="font-mono text-[12px] tracking-[0.12em] text-white/45">{s.n}</div>
-                <h3 className="mt-2 font-display text-[20px] font-bold uppercase tracking-[0.01em] text-[#f1f1f1]">
+                <h3 className="mt-2 break-words font-display text-[18px] font-bold uppercase tracking-[0.01em] text-[#f1f1f1] sm:text-[20px]">
                   {s.title}
                 </h3>
-                <p className="mt-2 text-[15px] leading-[1.6] text-[#aaaaaa]">{s.body}</p>
+                <p className="mt-2 break-words text-[14px] leading-[1.6] text-[#aaaaaa] sm:text-[15px]">{s.body}</p>
               </div>
             ))}
             <PrismCopyCard
@@ -264,8 +264,8 @@ export default function HomePage() {
       {/* 5. CLI & PRISMATIC INSTALL CARDS (#000000) */}
       <section className="rn-band border-t border-white/10 bg-black">
         <div className="rn-col">
-          <div className="grid gap-12 lg:grid-cols-12">
-            <div className="lg:col-span-5">
+          <div className="grid min-w-0 gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="min-w-0 lg:col-span-5">
               <div className="font-eyebrow text-[12px] font-medium uppercase tracking-[0.06em] text-[#aaaaaa]">
                 RMX CLI
               </div>
@@ -280,7 +280,7 @@ export default function HomePage() {
                 <Link href="/docs#cli" className="rn-btn-ghost">SCHEMA</Link>
               </div>
             </div>
-            <div className="space-y-6 lg:col-span-7">
+            <div className="min-w-0 space-y-6 lg:col-span-7">
               <div className="border-t border-white/15 pt-5">
                 <h3 className="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-white">CHECK WHAT YOU BUILT</h3>
                 <p className="mt-1.5 text-[15px] text-[#aaaaaa]">Deterministic validation catches missing targets, bad Blend1D stops, and broken transitions before deploy.</p>

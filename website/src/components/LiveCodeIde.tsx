@@ -16,10 +16,10 @@ export function LiveCodeIde() {
   const [mood, setMood] = useState(0.5);
 
   return (
-    <div className="overflow-hidden rounded-[6px] border border-white/10 bg-[#0a0a0a]">
+    <div className="w-full min-w-0 max-w-full overflow-hidden rounded-[6px] border border-white/10 bg-[#0a0a0a]">
       {/* Window Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#121212] px-3 py-2">
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -42,16 +42,17 @@ export function LiveCodeIde() {
       </div>
 
       {/* Split Pane */}
-      <div className="grid lg:grid-cols-2">
-        <pre className="max-h-[380px] overflow-auto border-b border-white/10 bg-[#080808] p-4 font-mono text-[11px] leading-relaxed text-[#a8d8ff] lg:border-b-0 lg:border-r">
+      <div className="grid min-w-0 lg:grid-cols-2">
+        <pre className="min-w-0 max-h-[380px] overflow-auto border-b border-white/10 bg-[#080808] p-4 font-mono text-[11px] leading-relaxed text-[#a8d8ff] lg:border-b-0 lg:border-r">
           {JSON.stringify(preset.scene, null, 2)}
         </pre>
-        <div className="flex flex-col items-center justify-center bg-[#0d0d0d] dot-grid p-6">
+        <div className="flex min-w-0 flex-col items-center justify-center bg-[#0d0d0d] dot-grid p-4 sm:p-6">
           <RmxPlayer
             scene={preset.scene}
             width={260}
             height={260}
             inputs={tab === 'mood' ? { mood } : {}}
+            className="h-auto w-full max-w-[260px]"
           />
           {tab === 'mood' && (
             <label className="mt-4 flex w-56 items-center gap-2 font-mono text-[11px] text-white/70">
