@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Copy, Cpu, Globe, Layers, Smartphone, Terminal } from 'lucide-react';
-import { RmxPlayer } from '@/components/RmxPlayer';
+import { Check, Copy, Cpu, Globe, Layers, Smartphone, Terminal } from 'lucide-react';
+import { HeroShowcase } from '@/components/HeroShowcase';
 import { HeroBackdrop } from '@/components/HeroBackdrop';
-import { RMX_PRESETS } from '@/lib/presets';
 
 const PLATFORMS = [
   { label: 'Web', icon: Globe },
@@ -16,11 +15,7 @@ const PLATFORMS = [
 ];
 
 export function HeroInteractive() {
-  const [activeIdx, setActiveIdx] = useState(1); // Eye Tracker feels instantly alive on hover
   const [copied, setCopied] = useState(false);
-  const [mood, setMood] = useState(0.5);
-  const [pressCount, setPressCount] = useState(0);
-  const preset = RMX_PRESETS[activeIdx];
 
   const starterPrompt = 'Build an interactive RMX mascot with idle breathing, tap hop, and eye tracking.';
 
@@ -104,72 +99,9 @@ export function HeroInteractive() {
             </div>
           </div>
 
-          {/* Right Column (~40%): Elevated Live Showcase */}
-          <div className="lg:col-span-5">
-            <div className="rounded-[8px] border border-white/15 bg-black/70 p-3.5 shadow-[0_0_80px_-20px_rgba(48,132,255,0.45)] backdrop-blur-xl">
-              <div className="relative flex items-center justify-center rounded-[6px] border border-white/[0.08] bg-[#070b14] dot-grid p-4">
-                <RmxPlayer
-                  scene={preset.scene}
-                  width={260}
-                  height={260}
-                  inputs={preset.id === 'mood' ? { mood } : {}}
-                  triggers={preset.id === 'keycap' ? { onPress: pressCount } : {}}
-                  className="h-auto w-full max-w-[240px] cursor-pointer"
-                />
-              </div>
-
-              {/* Segmented Switcher */}
-              <div className="mt-3 flex gap-1.5">
-                {RMX_PRESETS.map((p, idx) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setActiveIdx(idx)}
-                    className={`h-1 flex-1 rounded-full transition ${
-                      idx === activeIdx ? 'bg-[#3084FF]' : 'bg-white/15 hover:bg-white/35'
-                    }`}
-                    aria-label={`Preview ${p.title}`}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
-                <span>
-                  0{activeIdx + 1} / 0{RMX_PRESETS.length} · NOW PLAYING
-                </span>
-                <span className="text-white/75">{preset.category}</span>
-              </div>
-              <div className="mt-1 font-display text-[14px] font-bold uppercase tracking-wide text-white">
-                {preset.title}
-              </div>
-
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <Link href={`/studio?preset=${preset.id}`} className="rn-btn-ghost py-2 text-[11px]">
-                  EDIT LIVE <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-                {preset.id === 'keycap' && (
-                  <button
-                    type="button"
-                    onClick={() => setPressCount((c) => c + 1)}
-                    className="rn-btn-nav px-3 py-2"
-                  >
-                    FIRE
-                  </button>
-                )}
-                {preset.id === 'mood' && (
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={mood}
-                    onChange={(e) => setMood(Number(e.target.value))}
-                    className="w-24 accent-[#3084FF]"
-                    aria-label="Mood blend input"
-                  />
-                )}
-              </div>
-            </div>
+          {/* Right Column (~40%): Elevated Interactive Mascot & App UI Showcase */}
+          <div className="min-w-0 lg:col-span-5">
+            <HeroShowcase />
           </div>
         </div>
       </div>
