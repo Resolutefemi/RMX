@@ -3,8 +3,13 @@ import { ArrowRight, Check, Minus } from 'lucide-react';
 import { HeroInteractive } from '@/components/HeroInteractive';
 import { LiveCodeIde } from '@/components/LiveCodeIde';
 import { PrismCopyCard } from '@/components/PrismCopyCard';
-import { RmxPlayer } from '@/components/RmxPlayer';
-import { RMX_PRESETS } from '@/lib/presets';
+
+const SHOWCASE_CARDS = [
+  { id: 'mascot-wave', title: 'Renance Wave Rig', category: 'MASCOT', img: '/mascots/wave.webp', href: '/mascot' },
+  { id: 'keyframe-3d', title: '3D Keyframe Switch', category: '3D OBJECT', img: '/mascots/rmx-keyframe-button.jpg', href: '/studio', blend: true },
+  { id: 'streak-flame', title: 'Streak Flame Mascot', category: 'APP UI', img: '/mascots/flame.webp', href: '/mascot' },
+  { id: 'cbt-timer', title: 'CBT Timer Companion', category: 'INTERACTIVE', img: '/mascots/stopwatch.webp', href: '/mascot' },
+];
 
 const WORKFLOW_STEPS = [
   {
@@ -114,14 +119,20 @@ export default function HomePage() {
           </div>
 
           <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {RMX_PRESETS.map((p) => (
+            {SHOWCASE_CARDS.map((p) => (
               <Link
                 key={p.id}
-                href={`/studio?preset=${p.id}`}
-                className="rn-card group rounded-[4px] p-3 transition hover:border-white/25"
+                href={p.href}
+                className="rn-card group rounded-[6px] p-3 transition hover:border-white/25"
               >
-                <div className="flex aspect-video items-center justify-center rounded-[3px] bg-black dot-grid p-2">
-                  <RmxPlayer scene={p.scene} width={150} height={150} />
+                <div className="flex aspect-video items-center justify-center overflow-hidden rounded-[4px] bg-[radial-gradient(circle_at_50%_40%,rgba(48,132,255,0.16),#000000_72%)] p-2">
+                  <img
+                    src={p.img}
+                    alt={p.title}
+                    className={`h-32 w-32 object-contain transition duration-300 group-hover:scale-110 ${
+                      p.blend ? 'rounded-[10px] mix-blend-lighten' : 'drop-shadow-[0_10px_20px_rgba(0,0,0,0.65)]'
+                    }`}
+                  />
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <h3 className="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-white">
@@ -131,7 +142,7 @@ export default function HomePage() {
                     PLAY →
                   </span>
                 </div>
-                <p className="mt-1 text-[13px] text-white/50">{p.category}</p>
+                <p className="mt-1 font-mono text-[10px] text-white/45">{p.category}</p>
               </Link>
             ))}
           </div>
@@ -223,23 +234,23 @@ export default function HomePage() {
                 OPEN FULL EDITOR →
               </Link>
             </div>
-            <div className="grid items-center gap-6 bg-[#070707] dot-grid p-8 md:grid-cols-3">
+            <div className="grid items-center gap-6 bg-[radial-gradient(circle_at_50%_30%,rgba(48,132,255,0.14),#070707_70%)] dot-grid p-8 md:grid-cols-3">
               <div className="flex flex-col items-center">
-                <RmxPlayer scene={RMX_PRESETS[0].scene} width={180} height={180} />
-                <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
-                  Trigger Listener
+                <img src="/mascots/excited-jump.webp" alt="Jump mascot" className="h-36 w-36 object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.65)]" />
+                <span className="mt-3 font-mono text-[10px] uppercase tracking-[0.1em] text-white/55">
+                  Spring Hop Trigger
                 </span>
               </div>
               <div className="flex flex-col items-center">
-                <RmxPlayer scene={RMX_PRESETS[1].scene} width={180} height={180} />
-                <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
-                  PointerFollow
+                <img src="/mascots/rmx-keyframe-button.jpg" alt="3D Keyframe Switch" className="h-36 w-36 rounded-[12px] object-cover mix-blend-lighten" />
+                <span className="mt-3 font-mono text-[10px] uppercase tracking-[0.1em] text-white/55">
+                  3D Keyframe Switch
                 </span>
               </div>
               <div className="flex flex-col items-center">
-                <RmxPlayer scene={RMX_PRESETS[3].scene} width={180} height={180} />
-                <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">
-                  Particle Emitter
+                <img src="/mascots/thinking.webp" alt="Thinking mascot" className="h-36 w-36 object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.65)]" />
+                <span className="mt-3 font-mono text-[10px] uppercase tracking-[0.1em] text-white/55">
+                  8-State Expression Rig
                 </span>
               </div>
             </div>

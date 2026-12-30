@@ -2,22 +2,27 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { RmxPlayer } from '@/components/RmxPlayer';
 import { compileRmxScript, RMXSCRIPT_SAMPLES } from '@/lib/rmxscript';
 
 const TABS = [
-  { id: 'orbit', file: 'bounce.rmxs' },
-  { id: 'tracker', file: 'tracker.rmxs' },
-  { id: 'flame', file: 'streak.rmxs' },
+  { id: 'orbit', file: 'bounce.rmxs', img: '/mascots/excited-jump.webp', label: 'Mascot Hop' },
+  { id: 'tracker', file: 'tracker.rmxs', img: '/mascots/thinking.webp', label: 'Quiz Thinking' },
+  { id: 'flame', file: 'streak.rmxs', img: '/mascots/flame.webp', label: 'Streak Flame' },
 ] as const;
 
 export function LiveCodeIde() {
   const [tab, setTab] = useState<'orbit' | 'tracker' | 'flame'>('orbit');
   const [viewMode, setViewMode] = useState<'script' | 'json'>('script');
-  const [tapCount, setTapCount] = useState(0);
+  const [hopping, setHopping] = useState(false);
 
+  const active = TABS.find((t) => t.id === tab) ?? TABS[0];
   const source = RMXSCRIPT_SAMPLES[tab].code;
   const compiled = useMemo(() => compileRmxScript(source), [source]);
+
+  const fireTap = () => {
+    setHopping(true);
+    setTimeout(() => setHopping(false), 380);
+  };
 
   return (
     <div className="w-full min-w-0 max-w-full overflow-hidden rounded-[8px] border border-white/12 bg-[#0a0a0a]">
@@ -78,26 +83,28 @@ export function LiveCodeIde() {
               ? JSON.stringify(compiled.scene, null, 2)
               : ''}
         </pre>
-        <div className="flex min-w-0 flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_40%,rgba(48,132,255,0.16),#090c14_70%)] dot-grid p-5">
-          {compiled.scene && (
-            <RmxPlayer
-              scene={compiled.scene}
-              width={250}
-              height={250}
-              triggers={{ onTap: tapCount }}
-              className="h-auto w-full max-w-[240px] cursor-pointer"
+        <div className="flex min-w-0 flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_40%,rgba(48,132,255,0.2),#090c14_70%)] dot-grid p-6">
+          <div
+            onClick={fireTap}
+            className={`relative flex h-44 w-44 cursor-pointer items-center justify-center transition-transform duration-300 ease-out ${
+              hopping ? '-translate-y-4 scale-110' : ''
+            }`}
+          >
+            <div className="pointer-events-none absolute inset-4 rounded-full bg-[#3084FF]/25 blur-2xl" />
+            <img
+              src={active.img}
+              alt={active.label}
+              className="relative z-10 h-40 w-40 object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.65)]"
             />
-          )}
+          </div>
           <div className="mt-3 flex items-center gap-2">
-            {tab === 'orbit' && (
-              <button
-                type="button"
-                onClick={() => setTapCount((c) => c + 1)}
-                className="rn-btn-nav px-3 py-1.5 text-[10px]"
-              >
-                FIRE TAP
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={fireTap}
+              className="rn-btn-nav px-3 py-1.5 text-[10px]"
+            >
+              FIRE TAP
+            </button>
             <Link href="/script" className="rn-btn-ghost py-1.5 text-[10px]">
               OPEN FULL IDE →
             </Link>

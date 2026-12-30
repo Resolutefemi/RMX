@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Flame, Sparkles, Zap } from 'lucide-react';
-import { RmxPlayer } from '@/components/RmxPlayer';
-import { RMX_PRESETS } from '@/lib/presets';
 
 const MASCOT_POSES = [
   { id: 'wave', label: 'Wave', file: '/mascots/wave.webp', hint: 'Greeting state · Idle breathe' },
@@ -18,7 +16,7 @@ const MASCOT_POSES = [
 const SLIDES = [
   { id: 'mascot', label: 'Renance Mascot', tag: 'MASCOT RIG' },
   { id: 'appui', label: 'Interactive App UI', tag: 'LIVE UI' },
-  { id: 'blend', label: 'BlendState1D Orb', tag: 'CANVAS2D' },
+  { id: 'button', label: '3D Keyframe Switch', tag: '3D OBJECT' },
 ] as const;
 
 export function HeroShowcase() {
@@ -28,11 +26,11 @@ export function HeroShowcase() {
   const [streak, setStreak] = useState(14);
   const [xp, setXp] = useState(72);
   const [celebrating, setCelebrating] = useState(false);
-  const [mood, setMood] = useState(0.5);
+  const [pressed, setPressed] = useState(false);
+  const [pressTotal, setPressTotal] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   const pose = MASCOT_POSES[poseIdx];
-  const blendPreset = RMX_PRESETS.find((p) => p.id === 'mood') ?? RMX_PRESETS[0];
 
   const triggerHop = () => {
     setHopping(true);
@@ -163,26 +161,36 @@ export function HeroShowcase() {
 
         {slide === 2 && (
           <div className="flex w-full flex-col items-center">
-            <RmxPlayer
-              scene={blendPreset.scene}
-              width={220}
-              height={220}
-              inputs={{ mood }}
-              className="h-auto w-full max-w-[200px]"
-            />
-            <label className="mt-2 flex w-full max-w-[220px] items-center gap-2 font-mono text-[10px] text-white/70">
-              <span>CALM</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={mood}
-                onChange={(e) => setMood(Number(e.target.value))}
-                className="flex-1 accent-[#3084FF]"
+            <button
+              type="button"
+              onClick={() => {
+                setPressed(true);
+                setPressTotal((c) => c + 1);
+                setTimeout(() => setPressed(false), 180);
+              }}
+              style={{
+                transform: `perspective(600px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg) ${
+                  pressed ? 'translateY(8px) scale(0.95)' : ''
+                }`,
+              }}
+              className="relative cursor-pointer transition-transform duration-150 ease-out"
+              aria-label="Press 3D Keyframe Button"
+            >
+              <div
+                className={`pointer-events-none absolute inset-6 rounded-full bg-[#3084FF]/30 blur-2xl transition-opacity duration-150 ${
+                  pressed ? 'opacity-100' : 'opacity-40'
+                }`}
               />
-              <span>HYPE</span>
-            </label>
+              <img
+                src="/mascots/rmx-keyframe-button.jpg"
+                alt="RMX 3D Mechanical Keyframe Switch"
+                className="relative z-10 h-52 w-52 select-none rounded-[16px] object-cover mix-blend-lighten"
+                draggable={false}
+              />
+            </button>
+            <span className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-white/55">
+              CLICK SWITCH · {pressTotal} PRESS{pressTotal === 1 ? '' : 'ES'}
+            </span>
           </div>
         )}
       </div>
@@ -211,10 +219,10 @@ export function HeroShowcase() {
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="truncate text-[12px] text-white/60">
-          {slide === 0 ? pose.hint : slide === 1 ? 'Tap Complete Quiz to animate streak' : 'Drag slider to blend animations'}
+          {slide === 0 ? pose.hint : slide === 1 ? 'Tap Complete Quiz to animate streak' : 'Click 3D switch to test spring trigger'}
         </span>
         <Link
-          href={slide === 0 ? '/mascot' : slide === 1 ? '/studio?preset=keycap' : '/studio?preset=mood'}
+          href={slide === 0 ? '/mascot' : '/studio'}
           className="rn-btn-ghost shrink-0 py-1.5 text-[10px]"
         >
           OPEN LAB <ArrowRight className="h-3 w-3" />
