@@ -14,11 +14,13 @@
     scroll-behavior: smooth;
     color-scheme: dark;
     background: #000000;
+    overflow-x: hidden;
   }
 
   body {
     background: #000000;
     color: rgba(255, 255, 255, 0.85);
+    overflow-x: hidden;
     @apply font-sans antialiased selection:bg-white/20 selection:text-white;
   }
 }
