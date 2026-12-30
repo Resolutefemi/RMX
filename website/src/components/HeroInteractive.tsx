@@ -51,11 +51,8 @@ export function HeroInteractive() {
         <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Left Column (~60%) */}
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#71ff19]" />
-              <span className="font-eyebrow text-[10px] font-medium uppercase tracking-[0.08em] text-white/80">
-                AGENT SPEED · ARTIST CONTROL · MIT
-              </span>
+            <div className="font-eyebrow text-[11px] font-medium uppercase tracking-[0.08em] text-[#aaaaaa]">
+              AGENT SPEED · ARTIST CONTROL · MIT
             </div>
 
             <h1 className="mt-4 font-display text-[32px] font-black uppercase leading-[1.03] tracking-[-0.03em] text-white sm:text-[44px] lg:text-[52px]">
@@ -119,9 +116,6 @@ export function HeroInteractive() {
                   triggers={preset.id === 'keycap' ? { onPress: pressCount } : {}}
                   className="h-auto w-full max-w-[240px] cursor-pointer"
                 />
-                <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-[3px] border border-[#71ff19]/30 bg-[#71ff19]/10 px-2 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.08em] text-[#71ff19]">
-                  ● 60 FPS LIVE
-                </span>
               </div>
 
               {/* Segmented Switcher */}
