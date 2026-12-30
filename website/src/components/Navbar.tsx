@@ -86,8 +86,11 @@ export function Navbar() {
           <Link href="/pricing" className="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-white/85 hover:text-white">
             PRICING
           </Link>
-          <Link href="/agents" className="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-white/85 hover:text-white">
-            CLI
+          <Link href="/script" className="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-white/85 hover:text-white">
+            RMXSCRIPT
+          </Link>
+          <Link href="/mascot" className="font-sans text-[12px] font-medium uppercase tracking-[0.08em] text-white/85 hover:text-white">
+            MASCOT LAB
           </Link>
           <Link
             href="/marketplace"
