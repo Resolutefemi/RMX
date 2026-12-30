@@ -211,10 +211,12 @@ pub fn compile_rmxscript(src: &str) -> Result<Value, String> {
         match kw.as_str() {
             "scene" => {
                 art_name = p.expect_ident()?;
-                let dims = p.expect_ident()?;
-                let mut parts = dims.split('x');
-                art_w = parts.next().and_then(|s| s.parse().ok()).ok_or("Invalid scene width")?;
-                art_h = parts.next().and_then(|s| s.parse().ok()).ok_or("Invalid scene height")?;
+                art_w = p.expect_num()?.max(1.0) as u32;
+                let xh = p.expect_ident()?;
+                art_h = xh
+                    .strip_prefix('x')
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .ok_or_else(|| format!("Invalid scene dimensions height '{xh}'"))?;
             }
             "state" | "expr" => {
                 let sname = p.expect_ident()?;
