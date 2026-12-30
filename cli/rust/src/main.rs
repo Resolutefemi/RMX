@@ -598,6 +598,35 @@ fn cmd_studio(root: &Path, port: u16) -> Result<(), String> {
     Ok(())
 }
 
+fn cmd_info(target: &Path) -> Result<(), String> {
+    let bytes = fs::read(target).map_err(|e| format!("Failed to read {}: {e}", target.display()))?;
+    if bytes.len() < 12 || &bytes[0..4] != MAGIC {
+        return Err("Not a valid .rmxb file (bad magic header).".to_string());
+    }
+    let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+    let manifest_len = u32::from_le_bytes([bytes[6], bytes[7], bytes[8], bytes[9]]) as usize;
+    if 10 + manifest_len + 2 > bytes.len() {
+        return Err("Truncated .rmxb manifest.".to_string());
+    }
+    let mut dec = ZlibDecoder::new(&bytes[10..10 + manifest_len]);
+    let mut json_bytes = Vec::new();
+    dec.read_to_end(&mut json_bytes).map_err(|e| format!("Corrupt zlib manifest: {e}"))?;
+    let val: Value = serde_json::from_slice(&json_bytes).map_err(|e| e.to_string())?;
+    let asset_off = 10 + manifest_len;
+    let asset_count = u16::from_le_bytes([bytes[asset_off], bytes[asset_off + 1]]);
+    println!("{}", serde_json::to_string_pretty(&json!({
+        "file": target.display().to_string(),
+        "sizeBytes": bytes.len(),
+        "formatVersion": version,
+        "compressedManifestBytes": manifest_len,
+        "embeddedAssets": asset_count,
+        "artboard": val["artboard"],
+        "animations": val["animations"].as_object().map(|m| m.keys().collect::<Vec<_>>()).unwrap_or_default(),
+        "stateMachines": val["stateMachines"].as_object().map(|m| m.keys().collect::<Vec<_>>()).unwrap_or_default()
+    })).unwrap());
+    Ok(())
+}
+
 fn flag_val<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
     args.windows(2).find(|w| w[0] == key).map(|w| w[1].as_str())
 }
@@ -657,34 +686,7 @@ fn main() -> ExitCode {
                     Ok(())
                 })
         }
-        "info" => {
-            let bytes = fs::read(&target).map_err(|e| format!("Failed to read {}: {e}", target.display()))?;
-            if bytes.len() < 12 || &bytes[0..4] != MAGIC {
-                return Err("Not a valid .rmxb file (bad magic header).".to_string());
-            }
-            let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-            let manifest_len = u32::from_le_bytes([bytes[6], bytes[7], bytes[8], bytes[9]]) as usize;
-            if 10 + manifest_len + 2 > bytes.len() {
-                return Err("Truncated .rmxb manifest.".to_string());
-            }
-            let mut dec = ZlibDecoder::new(&bytes[10..10 + manifest_len]);
-            let mut json_bytes = Vec::new();
-            dec.read_to_end(&mut json_bytes).map_err(|e| format!("Corrupt zlib manifest: {e}"))?;
-            let val: Value = serde_json::from_slice(&json_bytes).map_err(|e| e.to_string())?;
-            let asset_off = 10 + manifest_len;
-            let asset_count = u16::from_le_bytes([bytes[asset_off], bytes[asset_off + 1]]);
-            println!("{}", serde_json::to_string_pretty(&json!({
-                "file": target.display().to_string(),
-                "sizeBytes": bytes.len(),
-                "formatVersion": version,
-                "compressedManifestBytes": manifest_len,
-                "embeddedAssets": asset_count,
-                "artboard": val["artboard"],
-                "animations": val["animations"].as_object().map(|m| m.keys().collect::<Vec<_>>()).unwrap_or_default(),
-                "stateMachines": val["stateMachines"].as_object().map(|m| m.keys().collect::<Vec<_>>()).unwrap_or_default()
-            })).unwrap());
-            Ok(())
-        }
+        "info" => cmd_info(&target),
         "studio" => {
             let port: u16 = flag_val(&args, "--port").and_then(|s| s.parse().ok()).unwrap_or(4173);
             let dir = args.get(1).filter(|s| !s.starts_with("--")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
