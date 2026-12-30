@@ -105,7 +105,10 @@ export default function RmxScriptPage() {
               ))}
             </div>
             <div className="flex items-center gap-3">
-              <span className={`font-mono text-[10px] uppercase tracking-[0.1em] ${result.ok ? 'text-[#71ff19]' : 'text-[#ff483c]'}`}>
+              <span
+                suppressHydrationWarning
+                className={`font-mono text-[10px] uppercase tracking-[0.1em] ${result.ok ? 'text-[#71ff19]' : 'text-[#ff483c]'}`}
+              >
                 {result.ok ? `● COMPILED ${result.compileMs}ms` : `● ${result.errors.length} ERROR(S)`}
               </span>
               <div className="flex rounded-[3px] border border-white/10 bg-black p-0.5 font-mono text-[10px]">

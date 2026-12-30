@@ -310,24 +310,26 @@ function StudioInner() {
   }, []);
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col bg-black">
+    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-black lg:h-[calc(100vh-4rem)]">
       {/* Studio Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0e0e0e] px-4 py-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-2 text-xs font-bold uppercase tracking-wider text-blue-400">Studio</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0e0e0e] px-3 py-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          <span className="mr-1 shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#3084FF]">
+            STUDIO
+          </span>
           {RMX_PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => handleLoadPreset(p.id)}
-              className="rounded-lg border border-rmx-border bg-rmx-bg px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-blue-500/40 hover:text-white"
+              className="shrink-0 whitespace-nowrap rounded-[4px] border border-white/12 bg-black px-2.5 py-1 font-mono text-[11px] text-white/80 transition hover:border-white/35 hover:text-white"
             >
               {p.title.split(' ').slice(-1)[0]}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <input
             ref={fileRef}
             type="file"
@@ -345,7 +347,7 @@ function StudioInner() {
             type="button"
             onClick={handleUndo}
             disabled={!history.length}
-            className="inline-flex items-center rounded-[4px] border border-white/10 bg-black p-1.5 text-white/80 hover:border-white/30 disabled:opacity-30"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-white/12 bg-black text-white/80 hover:border-white/35 disabled:opacity-30"
             title="Undo (Ctrl+Z)"
           >
             <Undo2 className="h-3.5 w-3.5" />
@@ -354,7 +356,7 @@ function StudioInner() {
             type="button"
             onClick={handleRedo}
             disabled={!redoStack.length}
-            className="inline-flex items-center rounded-[4px] border border-white/10 bg-black p-1.5 text-white/80 hover:border-white/30 disabled:opacity-30"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-white/12 bg-black text-white/80 hover:border-white/35 disabled:opacity-30"
             title="Redo (Ctrl+Shift+Z)"
           >
             <Redo2 className="h-3.5 w-3.5" />
@@ -362,40 +364,40 @@ function StudioInner() {
           <button
             type="button"
             onClick={handleCopyEmbed}
-            className="inline-flex items-center gap-1 rounded-[4px] border border-white/10 bg-black px-2.5 py-1.5 font-mono text-[11px] text-white/80 hover:border-white/30"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/12 bg-black px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-white/80 hover:border-white/35"
             title="Copy Flutter embed snippet"
           >
-            {copiedCode ? <Check className="h-3.5 w-3.5 text-[#71ff19]" /> : <Code2 className="h-3.5 w-3.5" />}
+            {copiedCode ? <Check className="h-3 w-3 text-[#71ff19]" /> : <Code2 className="h-3 w-3" />}
             {copiedCode ? 'Copied' : 'Embed'}
           </button>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rmx-border bg-rmx-bg px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/12 bg-black px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-white/80 hover:border-white/35"
           >
-            <Upload className="h-3.5 w-3.5" /> Open JSON
+            <Upload className="h-3 w-3" /> Open
           </button>
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rmx-border bg-rmx-bg px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border border-white/12 bg-black px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-white/80 hover:border-white/35"
           >
-            <FileJson className="h-3.5 w-3.5" /> .rmx.json
+            <FileJson className="h-3 w-3" /> JSON
           </button>
           <button
             type="button"
             onClick={handleExportRmxb}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-white px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-black hover:bg-[#dfe0e3]"
           >
-            <Download className="h-3.5 w-3.5" /> Export .rmxb
+            <Download className="h-3 w-3" /> .RMXB
           </button>
         </div>
       </div>
 
-      {/* Main 3-Pane Workspace */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[248px_1fr_340px]">
-        {/* Left: Scene Tree & Inputs */}
-        <aside className="overflow-y-auto border-b border-white/10 bg-[#0a0a0a] p-3 lg:border-b-0 lg:border-r">
+      {/* Main 3-Pane Workspace (stacks cleanly on narrow screens, locked 3-pane on lg+) */}
+      <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[240px_1fr_320px]">
+        {/* Left: Scene Tree & Inputs (2nd on mobile, 1st on desktop) */}
+        <aside className="order-2 border-t border-white/10 bg-[#0a0a0a] p-3 lg:order-1 lg:overflow-y-auto lg:border-r lg:border-t-0">
           <div className="flex items-center justify-between">
             <div className="font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-white/50">Scene Tree</div>
             <div className="flex items-center gap-1">
@@ -433,10 +435,10 @@ function StudioInner() {
                 type="button"
                 onClick={() => setSelectedId(node.id)}
                 style={{ paddingLeft: `${8 + depth * 12}px` }}
-                className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
+                className={`flex w-full items-center justify-between rounded-[4px] border px-2.5 py-1.5 text-left text-xs transition ${
                   node.id === selectedId
-                    ? 'border-blue-500/60 bg-blue-600/20 text-white'
-                    : 'border-transparent bg-rmx-bg/60 text-slate-300 hover:border-rmx-border hover:text-white'
+                    ? 'border-[#3084FF] bg-[#3084FF]/15 text-white'
+                    : 'border-white/[0.06] bg-black text-white/70 hover:border-white/25 hover:text-white'
                 }`}
               >
                 <span className="truncate font-medium">{node.id}</span>
@@ -454,10 +456,10 @@ function StudioInner() {
             )}
             {smInputEntries.map(([key, def]) =>
               def.type === 'number' ? (
-                <div key={key} className="rounded-lg border border-rmx-border bg-rmx-bg p-2.5 text-xs">
-                  <div className="flex justify-between text-slate-300">
-                    <span className="font-medium">{key}</span>
-                    <span className="font-mono text-blue-300">
+                <div key={key} className="rounded-[4px] border border-white/10 bg-black p-2.5 text-xs">
+                  <div className="flex justify-between text-white/80">
+                    <span className="font-mono">{key}</span>
+                    <span className="font-mono text-[#3084FF]">
                       {(numInputs[key] ?? Number(def.default ?? 0)).toFixed(2)}
                     </span>
                   </div>
@@ -468,7 +470,7 @@ function StudioInner() {
                     step={0.01}
                     value={numInputs[key] ?? Number(def.default ?? 0)}
                     onChange={(e) => setNumInputs((prev) => ({ ...prev, [key]: Number(e.target.value) }))}
-                    className="mt-2 w-full accent-blue-500"
+                    className="mt-2 w-full accent-[#3084FF]"
                   />
                 </div>
               ) : def.type === 'trigger' ? (
@@ -476,7 +478,7 @@ function StudioInner() {
                   key={key}
                   type="button"
                   onClick={() => setTriggers((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }))}
-                  className="w-full rounded-lg bg-blue-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                  className="w-full rounded-[4px] bg-white px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-black hover:bg-[#dfe0e3]"
                 >
                   Fire {key}
                 </button>
@@ -485,16 +487,16 @@ function StudioInner() {
           </div>
         </aside>
 
-        {/* Center: Live Artboard + Timeline */}
-        <section className="flex min-h-0 flex-col items-center justify-center gap-4 bg-rmx-bg grid-bg p-6">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Center: Live Artboard + Timeline (1st on mobile, 2nd on desktop) */}
+        <section className="order-1 flex flex-col items-center justify-center gap-4 bg-black dot-grid p-4 sm:p-6 lg:order-2 lg:min-h-0 lg:overflow-y-auto">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
             <button
               type="button"
               onClick={() => setDragMode(false)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] transition ${
                 !dragMode
-                  ? 'border-blue-500/60 bg-blue-600/20 text-blue-200'
-                  : 'border-rmx-border bg-rmx-surface text-slate-300 hover:text-white'
+                  ? 'border-white bg-white text-black font-semibold'
+                  : 'border-white/12 bg-[#0e0e0e] text-white/75 hover:border-white/30 hover:text-white'
               }`}
             >
               <MousePointer2 className="h-3.5 w-3.5" /> Pointer
@@ -502,24 +504,24 @@ function StudioInner() {
             <button
               type="button"
               onClick={() => setDragMode(true)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] transition ${
                 dragMode
-                  ? 'border-emerald-500/60 bg-emerald-600/20 text-emerald-200'
-                  : 'border-rmx-border bg-rmx-surface text-slate-300 hover:text-white'
+                  ? 'border-[#71ff19] bg-[#71ff19] text-black font-semibold'
+                  : 'border-white/12 bg-[#0e0e0e] text-white/75 hover:border-white/30 hover:text-white'
               }`}
             >
-              <Hand className="h-3.5 w-3.5" /> Drag Node
+              <Hand className="h-3.5 w-3.5" /> Drag
             </button>
             <button
               type="button"
               onClick={handleInsertKeyframe}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rmx-border bg-rmx-surface px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-blue-500/50"
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/12 bg-[#0e0e0e] px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-white/85 hover:border-[#3084FF]"
             >
-              <KeyRound className="h-3.5 w-3.5" /> + Keyframe
+              <KeyRound className="h-3.5 w-3.5 text-[#3084FF]" /> + Keyframe
             </button>
           </div>
 
-          <div className="rounded-2xl border border-rmx-border bg-[#0b101b] p-5 shadow-2xl shadow-black/60">
+          <div className="flex w-full max-w-[340px] items-center justify-center rounded-[6px] border border-white/12 bg-[#090909] p-3 shadow-2xl shadow-black">
             <RmxPlayer
               scene={displayScene}
               width={320}
@@ -532,7 +534,7 @@ function StudioInner() {
               dragMode={dragMode}
               onFrameChange={handleFrameChange}
               onNodeMove={handleNodeMove}
-              className={dragMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}
+              className={`h-auto w-full max-w-[300px] ${dragMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
             />
           </div>
 
@@ -648,13 +650,13 @@ function StudioInner() {
         </section>
 
         {/* Right: Visual Inspector / Live JSON */}
-        <aside className="flex min-h-0 flex-col border-t border-white/10 bg-[#0a0a0a] p-3 lg:border-l lg:border-t-0">
-          <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-rmx-bg p-1">
+        <aside className="order-3 flex flex-col border-t border-white/10 bg-[#0a0a0a] p-3 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-[4px] border border-white/10 bg-black p-1">
             <button
               type="button"
               onClick={() => setRightTab('inspector')}
-              className={`rounded-md py-1.5 text-xs font-semibold transition ${
-                rightTab === 'inspector' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              className={`rounded-[3px] py-1.5 font-mono text-[11px] uppercase tracking-[0.08em] transition ${
+                rightTab === 'inspector' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:text-white'
               }`}
             >
               Inspector
@@ -662,8 +664,8 @@ function StudioInner() {
             <button
               type="button"
               onClick={() => setRightTab('json')}
-              className={`rounded-md py-1.5 text-xs font-semibold transition ${
-                rightTab === 'json' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              className={`rounded-[3px] py-1.5 font-mono text-[11px] uppercase tracking-[0.08em] transition ${
+                rightTab === 'json' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:text-white'
               }`}
             >
               .rmx.json
@@ -671,22 +673,22 @@ function StudioInner() {
           </div>
 
           {rightTab === 'inspector' ? (
-            <div className="space-y-3 overflow-y-auto text-xs">
+            <div className="space-y-3 text-xs">
               {selectedNode ? (
                 <>
-                  <div className="rounded-lg border border-rmx-border bg-rmx-bg p-3">
-                    <div className="text-[10px] uppercase tracking-wider text-slate-500">Selected Node</div>
+                  <div className="rounded-[4px] border border-white/10 bg-black p-3">
+                    <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/45">Selected Node</div>
                     <div className="mt-1 flex items-center justify-between">
-                      <span className="text-sm font-bold text-white">{selectedNode.id}</span>
-                      <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
+                      <span className="font-display text-sm font-bold text-white">{selectedNode.id}</span>
+                      <span className="rounded-[3px] bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/75">
                         {selectedNode.type}
                       </span>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {(['x', 'y', 'width', 'height'] as const).map((field) => (
-                      <label key={field} className="block rounded-lg border border-rmx-border bg-rmx-bg p-2">
-                        <span className="text-[10px] uppercase text-slate-400">{field}</span>
+                      <label key={field} className="block rounded-[4px] border border-white/10 bg-black p-2">
+                        <span className="font-mono text-[10px] uppercase text-white/45">{field}</span>
                         <input
                           type="number"
                           value={Math.round(Number(selectedNode[field] ?? 0))}
@@ -697,19 +699,19 @@ function StudioInner() {
                     ))}
                   </div>
                   {typeof selectedNode.fill === 'string' && (
-                    <label className="block rounded-lg border border-rmx-border bg-rmx-bg p-2.5">
-                      <span className="text-[10px] uppercase text-slate-400">Fill (ARGB / Hex)</span>
+                    <label className="block rounded-[4px] border border-white/10 bg-black p-2.5">
+                      <span className="font-mono text-[10px] uppercase text-white/45">Fill (ARGB / Hex)</span>
                       <input
                         type="text"
                         value={selectedNode.fill}
                         onChange={(e) => handleNodePatch({ fill: e.target.value })}
-                        className="mt-1 w-full bg-transparent font-mono text-sm text-blue-300 outline-none"
+                        className="mt-1 w-full bg-transparent font-mono text-sm text-[#3084FF] outline-none"
                       />
                     </label>
                   )}
                 </>
               ) : (
-                <p className="text-slate-400">Select a node in the scene tree to inspect properties.</p>
+                <p className="text-white/50">Select a node in the scene tree to inspect properties.</p>
               )}
             </div>
           ) : (
@@ -717,7 +719,7 @@ function StudioInner() {
               value={jsonText}
               onChange={(e) => handleJsonChange(e.target.value)}
               spellCheck={false}
-              className="min-h-0 flex-1 resize-none rounded-lg border border-rmx-border bg-rmx-bg p-3 font-mono text-[11px] leading-relaxed text-blue-300 outline-none focus:border-blue-500/60"
+              className="min-h-[280px] flex-1 resize-none rounded-[4px] border border-white/10 bg-black p-3 font-mono text-[11px] leading-relaxed text-[#a8d8ff] outline-none focus:border-white/30"
             />
           )}
 

@@ -45,7 +45,7 @@ export function HeroInteractive() {
               BUILD GAMES, APPS, AND INTERACTIVE UI
             </h1>
             <p className="mt-5 max-w-xl font-sans text-[16px] leading-[1.6] text-white/75">
-              RMX is an open-source, watermark-free interactive vector &amp; state machine runtime. Design visually in Studio, compile with the Rust CLI, and ship everywhere in one `.rmxb` file.
+              RMX is an open-source, watermark-free interactive vector &amp; state machine runtime. Design visually in Studio, compile with the Rust CLI, and ship everywhere in one <code className="font-mono text-white">.rmxb</code> file.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -84,7 +84,7 @@ export function HeroInteractive() {
                   height={260}
                   inputs={preset.id === 'mood' ? { mood } : {}}
                   triggers={preset.id === 'keycap' ? { onPress: pressCount } : {}}
-                  className="cursor-pointer"
+                  className="h-auto w-full max-w-[260px] cursor-pointer"
                 />
               </div>
 
